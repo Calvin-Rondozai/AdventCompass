@@ -1,7 +1,14 @@
 # Dev Mode
 
 Developer-facing map of AdventCompass: stack, feature-to-file table, content sourcing/
-licensing notes, and known constraints. See `README.md` for the project overview.
+licensing notes, and known constraints. See [README.md](README.md) for the project overview.
+
+- [Google Play](https://play.google.com/store/apps/details?id=com.rondozaicalvin.adventcompass)
+- [README](README.md)
+- [DEV_MODE.md](DEV_MODE.md)
+- [LICENSE (Apache 2.0)](LICENSE)
+- [Terms of Use](https://calvin-rondozai.github.io/AdventCompass/terms.html)
+- [Privacy Policy](https://calvin-rondozai.github.io/AdventCompass/privacy.html)
 
 This file is kept up to date as features are added — treat it as the map of what
 exists and where, not a changelog of every edit.
@@ -9,9 +16,13 @@ exists and where, not a changelog of every edit.
 ## Stack
 
 - Expo Router (file-based routing) — see `app/(tabs)/`
-- expo-sqlite for all persistent data (no AsyncStorage) — schema in `database/schema.ts`,
-  migrations in `database/migrate.ts` (self-healing: checks actual table shape, not just
-  `PRAGMA user_version`, since hot-reload during development can desync the two)
+- expo-sqlite for all persistent data (no AsyncStorage) — one file, `maranatha_one.db`.
+  Schema in `database/schema.ts`, migrations in `database/migrate.ts` (self-healing:
+  checks actual table shape, not just `PRAGMA user_version`, since hot-reload during
+  development can desync the two). First launch copies bundled `.datjson` Bible/EGW
+  assets into SQLite; Sabbath School rows are only inserted after an online download.
+  `npm run ci:verify` (GitHub Actions `CI` workflow) asserts those bundled files still
+  exist and that `README.md` still distinguishes fully offline vs network features.
 - Theme system: `theme/ThemeProvider.tsx` (light/dark/system, persisted via a `app_kv`
   key-value table)
 - Icons: `components/ui/Icon.tsx` wraps Ionicons (`@expo/vector-icons`) behind the same
@@ -83,4 +94,14 @@ exists and where, not a changelog of every edit.
   policy), so this app treats it the same personal-offline-use-only basis as the other
   externally-sourced content here, not as freely redistributable. Attribution kept in the
   in-app description text.
+
+## License
+
+Copyright 2026 Calvin Rondozai. The **app source** is licensed under the
+[Apache License 2.0](LICENSE).
+
+Everything in **Content sourcing and licensing notes** above is **not** Apache-2.0
+just because it ships in this repo — those works keep the licenses and copyrights
+named there. The Play listing is
+[AdventCompass on Google Play](https://play.google.com/store/apps/details?id=com.rondozaicalvin.adventcompass).
 

@@ -1,6 +1,7 @@
 {
   "name": "adventcompass",
   "version": "1.1.0",
+  "license": "Apache-2.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/lora": "^0.4.2",
@@ -54,7 +55,9 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "prebuild:android": "expo prebuild --platform android",
-    "bundle:android": "cd android && gradlew.bat app:bundleRelease"
+    "bundle:android": "cd android && gradlew.bat app:bundleRelease",
+    "typecheck": "tsc --noEmit",
+    "ci:verify": "node scripts/ci-verify.mjs"
   },
   "private": true
 }
