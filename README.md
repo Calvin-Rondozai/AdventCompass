@@ -117,14 +117,9 @@ npm run typecheck
 npm run ci:verify
 ```
 
-## UI
+## UI Snapshots
 
-<img width="1080" height="2400" alt="1797151225401" src="https://github.com/user-attachments/assets/f52db741-a1ce-4f1b-89b4-ef18b2db172d" />
-<img width="1080" height="2400" alt="1797151225361" src="https://github.com/user-attachments/assets/f1015cc8-4d7a-4aeb-9368-ab25955ace05" />
-<img width="1080" height="2400" alt="1797151225361" src="https://github.com/user-attachments/assets/0bb832f6-f2a0-4a68-b3b4-d2a4d9134575" />
-<img width="1080" height="2400" alt="1797151225351" src="https://github.com/user-attachments/assets/e7e7acd9-aecf-4943-abd8-13e719edea4f" />
-
-
+<img width="1810" height="751" alt="{5CC77772-18F1-4B24-A40B-B21C0BC43131}" src="https://github.com/user-attachments/assets/25213a0b-47f0-4619-a621-6913e1598ef6" />
 
 ## Content
 Bible translations, the EGW library, and the Fundamental Beliefs are public-domain or
