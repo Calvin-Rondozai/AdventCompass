@@ -49,6 +49,7 @@ yarn-error.*
 /ios
 /android
 
-#CLAUDE
+#my drafts
 .CLAUDE
 claude.md
+todo.txt
