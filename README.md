@@ -117,8 +117,16 @@ npm run typecheck
 npm run ci:verify
 ```
 
-## Content
+## UI
 
+<img width="1080" height="2400" alt="1797151225401" src="https://github.com/user-attachments/assets/f52db741-a1ce-4f1b-89b4-ef18b2db172d" />
+<img width="1080" height="2400" alt="1797151225361" src="https://github.com/user-attachments/assets/f1015cc8-4d7a-4aeb-9368-ab25955ace05" />
+<img width="1080" height="2400" alt="1797151225361" src="https://github.com/user-attachments/assets/0bb832f6-f2a0-4a68-b3b4-d2a4d9134575" />
+<img width="1080" height="2400" alt="1797151225351" src="https://github.com/user-attachments/assets/e7e7acd9-aecf-4943-abd8-13e719edea4f" />
+
+
+
+## Content
 Bible translations, the EGW library, and the Fundamental Beliefs are public-domain or
 used under a permissive license. Sabbath School lessons are synced from
 [Adventech/sabbath-school-lessons](https://github.com/Adventech/sabbath-school-lessons)
