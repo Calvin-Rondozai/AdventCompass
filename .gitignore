@@ -48,3 +48,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+#CLAUDE
+.CLAUDE
+claude.md
