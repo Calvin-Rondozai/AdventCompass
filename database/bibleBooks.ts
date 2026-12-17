@@ -1,4 +1,4 @@
-import { getLocalizedBookName } from './bookNames';
+import { getLocalizedBookName, getShortBookName } from './bookNames';
 
 export type BibleBook = { name: string; chapters: number; testament: 'old' | 'new' };
 
@@ -101,10 +101,12 @@ export function parseReference(query: string, translation?: string): ParsedRefer
   const [, rawBook, rawChapter, rawVerse] = match;
   const target = normalize(rawBook);
   const book = BIBLE_BOOKS.find((b) => {
-    if (normalize(b.name) === target || normalize(b.name).startsWith(target)) return true;
+    if (normalize(b.name) === target || normalize(b.name).startsWith(target) || normalize(b.name).includes(target)) return true;
+    const short = normalize(getShortBookName(translation ?? '', b.name));
+    if (short === target || short.startsWith(target) || target.startsWith(short)) return true;
     if (!translation) return false;
     const localized = normalize(getLocalizedBookName(translation, b.name));
-    return localized === target || localized.startsWith(target);
+    return localized === target || localized.startsWith(target) || localized.includes(target);
   });
   if (!book) return null;
 

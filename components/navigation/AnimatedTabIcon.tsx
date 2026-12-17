@@ -1,6 +1,5 @@
 import React, { ComponentType, useEffect } from 'react';
-import { View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number; fill?: string }>;
 
@@ -9,28 +8,27 @@ type Props = {
   focused: boolean;
   color: string;
   dotColor: string;
+  showDot?: boolean;
+  haloColor?: string;
 };
 
-export function AnimatedTabIcon({ Icon, focused, color, dotColor }: Props) {
-  const scale = useSharedValue(1);
-  const dotOpacity = useSharedValue(0);
+export function AnimatedTabIcon({ Icon, focused, color }: Props) {
+  const scale = useSharedValue(focused ? 1.06 : 1);
 
   useEffect(() => {
-    scale.value = withSpring(focused ? 1.14 : 1, { damping: 12, stiffness: 220 });
-    dotOpacity.value = withTiming(focused ? 1 : 0, { duration: 180 });
-  }, [focused, scale, dotOpacity]);
+    scale.value = withSpring(focused ? 1.12 : 1, { damping: 14, stiffness: 220, mass: 0.6 });
+  }, [focused, scale]);
 
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  const dotStyle = useAnimatedStyle(() => ({ opacity: dotOpacity.value }));
 
   return (
-    <View style={{ alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-      <Animated.View style={iconStyle}>
-        <Icon size={24} color={color} strokeWidth={focused ? 2.4 : 2} fill={focused ? color : 'transparent'} />
-      </Animated.View>
-      <Animated.View
-        style={[{ width: 4, height: 4, borderRadius: 2, backgroundColor: dotColor }, dotStyle]}
+    <Animated.View style={iconStyle}>
+      <Icon
+        size={focused ? 30 : 22}
+        color={color}
+        strokeWidth={focused ? 2.4 : 1.8}
+        fill={focused ? color : 'transparent'}
       />
-    </View>
+    </Animated.View>
   );
 }

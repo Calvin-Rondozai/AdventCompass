@@ -42,9 +42,10 @@ function makeFA5Icon(name: string) {
 // needed to change.
 export const HeartHandshake = makeFA5Icon('praying-hands');
 export const NotebookPen = makeFA5Icon('sticky-note');
+export const Notes = makeIcon('document-text', 'document-text-outline');
 
 export const Archive = makeIcon('archive');
-export const ArrowLeft = makeIcon('arrow-back');
+export const ArrowLeft = makeIcon('chevron-back');
 export const ArrowRight = makeIcon('arrow-forward');
 export const ArrowUp = makeIcon('arrow-up');
 export const Bell = makeIcon('notifications');
@@ -130,3 +131,4 @@ export const User = makeIcon('person');
 export const Volume2 = makeIcon('volume-high');
 export const Wifi = makeIcon('wifi');
 export const X = makeIcon('close');
+export const CloseCircle = makeIcon('close-circle', 'close-circle-outline');

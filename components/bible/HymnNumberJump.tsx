@@ -1,22 +1,23 @@
 import React, { forwardRef, useImperativeHandle, useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
-import { Delete, Grid3x3 } from '@/components/ui/Icon';
+import { MotiView } from 'moti';
+import { Delete, Grid3x3, X } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
+import { useFabBottom } from '@/hooks/useTabBarVisibility';
 import { getHymn, HymnalLanguage } from '@/database/hymnal';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Heading } from '@/components/ui/Typography';
 
 const DIAL_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+const FAB_SIZE = 56;
 
 export type HymnNumberJumpHandle = { open: () => void };
 
 type Props = {
   language: HymnalLanguage;
   replaceNavigation?: boolean;
-  // List screen puts the trigger in its header instead of a floating button — it opens
-  // this same dial pad via the ref rather than rendering its own button.
   hideTrigger?: boolean;
 };
 
@@ -25,9 +26,17 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
   ref
 ) {
   const theme = useTheme();
+  const fabBottom = useFabBottom();
+  const { width: screenWidth } = useWindowDimensions();
   const [visible, setVisible] = useState(false);
   const [numberInput, setNumberInput] = useState('');
   const [error, setError] = useState(false);
+
+  const close = () => {
+    setVisible(false);
+    setNumberInput('');
+    setError(false);
+  };
 
   useImperativeHandle(ref, () => ({ open: () => setVisible(true) }), []);
 
@@ -37,9 +46,7 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
       setError(true);
       return;
     }
-    setVisible(false);
-    setNumberInput('');
-    setError(false);
+    close();
     const dest = { pathname: '/hymnal/[language]/[number]' as const, params: { language, number: String(num) } };
     if (replaceNavigation) router.replace(dest);
     else router.push(dest);
@@ -54,46 +61,54 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
     }
   };
 
+  const openWidth = screenWidth - theme.spacing.lg * 2;
+  const openHeight = 420;
+
+  if (hideTrigger && !visible) return null;
+
   return (
     <>
-      {!hideTrigger && (
-        <PressableScale
-          onPress={() => setVisible(true)}
-          style={{ position: 'absolute', right: theme.spacing.lg, bottom: theme.spacing.xxl + theme.spacing.lg }}
-        >
-          <View
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: theme.radius.pill,
-              backgroundColor: theme.colors.accent,
-              alignItems: 'center',
-              justifyContent: 'center',
-              ...theme.shadow.floating,
-            }}
+      <MotiView
+        pointerEvents={visible ? 'auto' : 'none'}
+        animate={{ opacity: visible ? 1 : 0 }}
+        transition={{ type: 'timing', duration: theme.motion.base }}
+        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 40 }}
+      >
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={close} />
+      </MotiView>
+
+      <MotiView
+        animate={{
+          width: visible ? openWidth : FAB_SIZE,
+          height: visible ? openHeight : FAB_SIZE,
+          borderRadius: visible ? theme.radius.xl : FAB_SIZE / 2,
+        }}
+        transition={{ type: 'spring', ...theme.motion.springSnappy }}
+        style={{
+          position: 'absolute',
+          right: theme.spacing.lg,
+          bottom: fabBottom,
+          zIndex: 50,
+          overflow: 'hidden',
+          backgroundColor: visible ? theme.colors.background : theme.colors.accent,
+          ...theme.shadow.floating,
+        }}
+      >
+        {!visible ? (
+          <PressableScale
+            onPress={() => setVisible(true)}
+            style={{ width: FAB_SIZE, height: FAB_SIZE, alignItems: 'center', justifyContent: 'center' }}
           >
             <Grid3x3 size={24} color={theme.colors.onAccent} strokeWidth={2.2} />
-          </View>
-        </PressableScale>
-      )}
-
-      <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
-        <Pressable
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }}
-          onPress={() => setVisible(false)}
-        >
-          <Pressable
-            style={{
-              marginTop: 'auto',
-              backgroundColor: theme.colors.background,
-              borderTopLeftRadius: theme.radius.xl,
-              borderTopRightRadius: theme.radius.xl,
-              padding: theme.spacing.lg,
-              paddingBottom: theme.spacing.xl,
-              gap: theme.spacing.sm,
-            }}
-          >
-            <Heading style={{ fontSize: theme.fontSize.md }}>Go to hymn number</Heading>
+          </PressableScale>
+        ) : (
+          <View style={{ flex: 1, padding: theme.spacing.md, gap: theme.spacing.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Heading style={{ fontSize: theme.fontSize.md }}>Go to hymn number</Heading>
+              <PressableScale onPress={close} style={{ padding: 4 }}>
+                <X size={20} color={theme.colors.textMuted} />
+              </PressableScale>
+            </View>
 
             <View
               style={{
@@ -118,12 +133,12 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
               {DIAL_KEYS.map((key, i) => (
                 <View key={i} style={{ width: '33.33%', padding: 4 }}>
                   {key === '' ? (
-                    <View style={{ height: 48 }} />
+                    <View style={{ height: 44 }} />
                   ) : (
                     <PressableScale onPress={() => pressKey(key)} scaleTo={0.92}>
                       <View
                         style={{
-                          height: 48,
+                          height: 44,
                           borderRadius: theme.radius.md,
                           backgroundColor: theme.colors.surfaceMuted,
                           alignItems: 'center',
@@ -154,9 +169,9 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
                 <Body style={{ color: theme.colors.onAccent, fontFamily: theme.fontFamily.sansSemiBold }}>Go</Body>
               </View>
             </PressableScale>
-          </Pressable>
-        </Pressable>
-      </Modal>
+          </View>
+        )}
+      </MotiView>
     </>
   );
 });

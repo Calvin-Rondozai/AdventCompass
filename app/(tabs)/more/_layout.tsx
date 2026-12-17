@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { useTheme } from '@/theme/ThemeProvider';
+import { IosHeaderBack } from '@/components/navigation/IosHeaderBack';
 
 // Hiding the bottom tab bar for More's sub-screens (content/reading screens where it's just
 // wasted space) is computed directly from the route in app/(tabs)/_layout.tsx — no local
@@ -9,13 +10,18 @@ export default function MoreStackLayout() {
 
   return (
     <Stack
-      screenOptions={{
+      screenOptions={({ navigation }) => ({
         headerStyle: { backgroundColor: theme.colors.surface },
-        headerTintColor: theme.colors.text,
-        headerTitleStyle: { fontFamily: theme.fontFamily.serifSemiBold, fontSize: theme.fontSize.md },
+        headerTintColor: theme.colors.primary,
+        headerTitleStyle: { fontFamily: theme.fontFamily.serifBold, fontSize: theme.fontSize.lg, color: theme.colors.text },
+        headerTitleAlign: 'center',
         headerShadowVisible: false,
+        headerBackTitleVisible: false,
         contentStyle: { backgroundColor: theme.colors.background },
-      }}
+        headerLeft: ({ canGoBack }) => (
+          <IosHeaderBack canGoBack={canGoBack} onPress={() => navigation.goBack()} />
+        ),
+      })}
     >
       <Stack.Screen name="index" options={{ title: 'More' }} />
       <Stack.Screen name="devotional" options={{ title: 'Devotions' }} />
@@ -38,6 +44,7 @@ export default function MoreStackLayout() {
       <Stack.Screen name="sabbath-school/[id]" options={{ title: '' }} />
       <Stack.Screen name="sabbath-school/[id]/[week]" options={{ title: '' }} />
       <Stack.Screen name="sabbath-school/pdf/[id]" options={{ title: '' }} />
+      <Stack.Screen name="bible-scroll" options={{ title: 'Bible Scroll', headerShown: false }} />
       <Stack.Screen name="topical-verses" options={{ title: 'Topical Verses' }} />
       <Stack.Screen name="topical-verses/[topic]" options={{ title: '' }} />
       <Stack.Screen name="childrens-sermons" options={{ title: "Children's Sermons" }} />

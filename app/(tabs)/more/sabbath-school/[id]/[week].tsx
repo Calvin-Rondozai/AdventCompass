@@ -12,7 +12,6 @@ import { getSabbathAnswers, saveSabbathAnswer } from '@/database/sabbathAnswers'
 import { addSabbathHighlight, getSabbathHighlights, removeSabbathHighlight, SabbathHighlight } from '@/database/sabbathHighlights';
 import { HighlightColor } from '@/database/highlights';
 import { useReadAloud } from '@/hooks/useReadAloud';
-import { prefetchVoices } from '@/services/speechEngine';
 import { splitForSpeech } from '@/utils/speechText';
 import { VersePopup, VerseRef } from '@/components/bible/VersePopup';
 import { PageLoader } from '@/components/ui/PageLoader';
@@ -89,14 +88,6 @@ export default function SabbathLessonReaderScreen() {
       return !v;
     });
   }, [readAloud.stop]);
-
-  // Prefetched on mount rather than only when the bar opens — see the equivalent note
-  // in the Bible reader — so the native voice enumeration (1–3+ seconds on Android) has
-  // the whole time this lesson is open to finish before Read Aloud's settings sheet
-  // is ever actually reached.
-  useEffect(() => {
-    prefetchVoices().catch(() => {});
-  }, []);
 
   const handleCloseReadAloud = useCallback(() => {
     readAloud.stop();
@@ -492,8 +483,6 @@ export default function SabbathLessonReaderScreen() {
         visible={voiceSettingsOpen}
         rate={readAloud.rate}
         onSelectRate={readAloud.setRate}
-        voice={readAloud.voice}
-        onSelectVoice={readAloud.setVoice}
         onClose={() => setVoiceSettingsOpen(false)}
       />
     </SafeAreaView>

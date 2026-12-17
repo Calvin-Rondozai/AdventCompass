@@ -7,7 +7,7 @@ export type ReadAloudChunk = { key: string; text: string };
 export type ReadAloudState = 'idle' | 'speaking' | 'paused';
 
 const RATE_KEY = 'tts_rate';
-const VOICE_KEY = 'tts_voice';
+const VOICE_KEY = 'tts_voice'; // legacy; voice picker removed — always system default
 
 // Three designs were tried here before this one, each broken in a different way:
 //
@@ -55,12 +55,10 @@ export function useReadAloud() {
   const [state, setState] = useState<ReadAloudState>('idle');
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [rate, setRateState] = useState(1.0);
-  const [voice, setVoiceState] = useState<string | null>(null);
 
   const chunksRef = useRef<ReadAloudChunk[]>([]);
   const indexRef = useRef(0);
   const rateRef = useRef(1.0);
-  const voiceRef = useRef<string | null>(null);
   // Bumped by every play/pause/resume/skip/stop/unmount — see the design note above.
   const sessionIdRef = useRef(0);
   // True once play() has actually run at least once this mount — guards every other
@@ -70,7 +68,7 @@ export function useReadAloud() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getKv(db, RATE_KEY), getKv(db, VOICE_KEY)]).then(([r, v]) => {
+    getKv(db, RATE_KEY).then((r) => {
       if (cancelled) return;
       if (r) {
         const n = Number(r);
@@ -79,11 +77,9 @@ export function useReadAloud() {
           rateRef.current = n;
         }
       }
-      if (v) {
-        setVoiceState(v);
-        voiceRef.current = v;
-      }
     });
+    // Drop any previously saved custom voice so playback always uses the system default.
+    setKv(db, VOICE_KEY, '').catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -94,15 +90,6 @@ export function useReadAloud() {
       setRateState(next);
       rateRef.current = next;
       setKv(db, RATE_KEY, String(next)).catch(() => {});
-    },
-    [db]
-  );
-
-  const setVoice = useCallback(
-    (next: string | null) => {
-      setVoiceState(next);
-      voiceRef.current = next;
-      setKv(db, VOICE_KEY, next ?? '').catch(() => {});
     },
     [db]
   );
@@ -144,7 +131,6 @@ export function useReadAloud() {
 
     getSpeech().speak(chunk.text, {
       rate: rateRef.current,
-      voice: voiceRef.current ?? undefined,
       onDone: finishChunk,
       onError: finishChunk,
     });
@@ -218,7 +204,7 @@ export function useReadAloud() {
   // bookmark toggle), not just on real chapter/state changes, which was the actual
   // cause of chapters feeling slower to open after this hook was added.
   return useMemo(
-    () => ({ state, activeKey, play, pause, resume, stop, skip, rate, setRate, voice, setVoice }),
-    [state, activeKey, play, pause, resume, stop, skip, rate, setRate, voice, setVoice]
+    () => ({ state, activeKey, play, pause, resume, stop, skip, rate, setRate }),
+    [state, activeKey, play, pause, resume, stop, skip, rate, setRate]
   );
 }

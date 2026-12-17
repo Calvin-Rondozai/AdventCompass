@@ -2,22 +2,38 @@ import React from 'react';
 import { View } from 'react-native';
 import { MotiView } from 'moti';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Sparkles } from '@/components/ui/Icon';
 
-// Shared full-screen loading state for anywhere a screen would otherwise `return null`
-// while its data loads (a blank flash, especially noticeable the first time a chapter or
-// lesson opens) — a soft breathing pulse instead of a blank screen or a plain spinner.
+function Bone({ width, height, style }: { width: number | `${number}%`; height: number; style?: object }) {
+  const theme = useTheme();
+  return (
+    <MotiView
+      from={{ opacity: 0.35 }}
+      animate={{ opacity: 0.75 }}
+      transition={{ type: 'timing', duration: 850, loop: true }}
+      style={{
+        width,
+        height,
+        borderRadius: 10,
+        backgroundColor: theme.colors.surfaceMuted,
+        ...style,
+      }}
+    />
+  );
+}
+
 export function PageLoader() {
   const theme = useTheme();
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background }}>
-      <MotiView
-        from={{ opacity: 0.45, scale: 0.92 }}
-        animate={{ opacity: 1, scale: 1.08 }}
-        transition={{ type: 'timing', duration: 750, loop: true }}
-      >
-        <Sparkles size={44} color={theme.colors.primary} strokeWidth={1.5} />
-      </MotiView>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background, padding: theme.spacing.lg, paddingTop: theme.spacing.xl }}>
+      <Bone width="55%" height={22} />
+      <Bone width="92%" height={14} style={{ marginTop: 22 }} />
+      <Bone width="88%" height={14} style={{ marginTop: 10 }} />
+      <Bone width="94%" height={14} style={{ marginTop: 10 }} />
+      <Bone width="70%" height={14} style={{ marginTop: 10 }} />
+      <Bone width="90%" height={14} style={{ marginTop: 28 }} />
+      <Bone width="84%" height={14} style={{ marginTop: 10 }} />
+      <Bone width="96%" height={14} style={{ marginTop: 10 }} />
+      <Bone width="60%" height={14} style={{ marginTop: 10 }} />
     </View>
   );
 }

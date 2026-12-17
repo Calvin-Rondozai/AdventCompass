@@ -7,19 +7,24 @@ import { ChevronRight } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 import { BIBLE_BOOKS } from '@/database/bibleBooks';
 import { volumeCodeForBook } from '@/database/sdaCommentary';
+import { useHeaderSearch } from '@/components/navigation/useHeaderSearch';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Label } from '@/components/ui/Typography';
 
 export default function CommentaryBookListScreen() {
   const theme = useTheme();
+  const query = useHeaderSearch('Search books');
 
   const sections = useMemo(() => {
-    const available = BIBLE_BOOKS.filter((b) => volumeCodeForBook(b.name));
+    const q = query.trim().toLowerCase();
+    const available = BIBLE_BOOKS.filter((b) => volumeCodeForBook(b.name)).filter((b) =>
+      q ? b.name.toLowerCase().includes(q) : true
+    );
     return [
       { title: 'Old Testament', data: available.filter((b) => b.testament === 'old') },
       { title: 'New Testament', data: available.filter((b) => b.testament === 'new') },
     ].filter((s) => s.data.length > 0);
-  }, []);
+  }, [query]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
@@ -27,10 +32,9 @@ export default function CommentaryBookListScreen() {
         sections={sections}
         keyExtractor={(item) => item.name}
         contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
-        ListHeaderComponent={
-          <Body style={{ color: theme.colors.textMuted, marginBottom: theme.spacing.md, fontSize: theme.fontSize.sm }}>
-            S.D.A. Bible Commentary (vols. 1-6): verse-by-verse notes from Ellen G. White's
-            writings. Only the Bible books covered by these volumes are listed.
+        ListEmptyComponent={
+          <Body style={{ color: theme.colors.textMuted, textAlign: 'center', marginTop: theme.spacing.lg }}>
+            No books match "{query}".
           </Body>
         }
         renderSectionHeader={({ section }) => (

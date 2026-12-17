@@ -18,11 +18,6 @@ export default function TopicalVersesScreen() {
         data={TOPICS}
         keyExtractor={(item) => item.key}
         contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
-        ListHeaderComponent={
-          <Body style={{ color: theme.colors.textMuted, marginBottom: theme.spacing.md, fontSize: theme.fontSize.sm }}>
-            Pick how you're feeling or what you're facing to find Scripture that speaks to it.
-          </Body>
-        }
         renderItem={({ item, index }) => (
           <PressableScale onPress={() => router.push({ pathname: '/more/topical-verses/[topic]', params: { topic: item.key } })} scaleTo={0.99}>
             <View

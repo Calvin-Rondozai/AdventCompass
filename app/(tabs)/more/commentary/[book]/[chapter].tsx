@@ -8,11 +8,11 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { getCommentaryChapter } from '@/database/sdaCommentary';
 import { VersePopup, VerseRef } from '@/components/bible/VersePopup';
 import { useReadAloud } from '@/hooks/useReadAloud';
-import { prefetchVoices } from '@/services/speechEngine';
 import { splitForSpeech } from '@/utils/speechText';
 import { HighlightColor } from '@/database/highlights';
 import { addWordHighlight, getWordHighlights, removeWordHighlight, WordHighlight } from '@/database/wordHighlights';
-import { ArrowLeft, Volume2 } from '@/components/ui/Icon';
+import { Volume2 } from '@/components/ui/Icon';
+import { IosHeaderBack } from '@/components/navigation/IosHeaderBack';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ReadAloudBar } from '@/components/reader/ReadAloudBar';
@@ -108,14 +108,6 @@ export default function CommentaryEntriesScreen() {
     });
   }, [readAloud.stop]);
 
-  // Prefetched on mount rather than only when the bar opens — see the equivalent note
-  // in the Bible reader — so the native voice enumeration (1–3+ seconds on Android) has
-  // the whole time this chapter is open to finish before Read Aloud's settings sheet
-  // is ever actually reached.
-  useEffect(() => {
-    prefetchVoices().catch(() => {});
-  }, []);
-
   const handleReadAloudPlayPause = useCallback(() => {
     if (readAloud.state === 'speaking') readAloud.pause();
     else if (readAloud.state === 'paused') readAloud.resume();
@@ -166,13 +158,11 @@ export default function CommentaryEntriesScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: `${book} ${chapterNumber}`,
-      headerLeft: fromVerse
-        ? () => (
-            <PressableScale onPress={goBackToVerse} style={{ padding: theme.spacing.xs }}>
-              <ArrowLeft size={22} color={theme.colors.text} strokeWidth={2} />
-            </PressableScale>
-          )
-        : undefined,
+      ...(fromVerse
+        ? {
+            headerLeft: () => <IosHeaderBack canGoBack onPress={goBackToVerse} />,
+          }
+        : {}),
       headerRight: () => (
         <PressableScale onPress={toggleReadAloudOpen} style={{ padding: theme.spacing.xs }}>
           <Volume2 size={18} color={readAloudOpen ? theme.colors.primary : theme.colors.text} />
@@ -228,6 +218,7 @@ export default function CommentaryEntriesScreen() {
                   fontSize: theme.fontSize.md,
                   lineHeight: theme.lineHeight.lg,
                   color: theme.colors.text,
+                  textAlign: 'justify',
                 }}
                 onPressRef={setPopupRef}
                 onSelectionEnd={handleSelectionEnd}
@@ -264,8 +255,6 @@ export default function CommentaryEntriesScreen() {
         visible={voiceSettingsOpen}
         rate={readAloud.rate}
         onSelectRate={readAloud.setRate}
-        voice={readAloud.voice}
-        onSelectVoice={readAloud.setVoice}
         onClose={() => setVoiceSettingsOpen(false)}
       />
     </SafeAreaView>

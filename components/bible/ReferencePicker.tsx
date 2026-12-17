@@ -8,6 +8,7 @@ import { BIBLE_BOOKS, BibleBook } from '@/database/bibleBooks';
 import { getChapterVerseCount } from '@/database/bible';
 import { getLocalizedBookName, getShortBookName } from '@/database/bookNames';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
+import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Label } from '@/components/ui/Typography';
 
@@ -31,7 +32,6 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
   const theme = useTheme();
   const db = useSQLiteContext();
   const { translation } = useBibleTranslation();
-
   const [activeTab, setActiveTab] = useState<PickerTab>(initialBook ? 'chapter' : 'book');
   const [selectedBook, setSelectedBook] = useState(initialBook ?? '');
   const [selectedChapter, setSelectedChapter] = useState<number | null>(initialChapter ?? null);
@@ -140,7 +140,7 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
           data={BIBLE_BOOKS}
           keyExtractor={(item) => item.name}
           numColumns={bookColumns}
-          contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
+          contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
           columnWrapperStyle={{ gap: bookGap }}
           renderItem={({ item }) => (
             <BookPill
@@ -159,7 +159,7 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
           data={chapters}
           keyExtractor={(n) => String(n)}
           numColumns={chapterColumns}
-          contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
+          contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
           columnWrapperStyle={{ gap: chapterGap }}
           ListHeaderComponent={
             selectedBook ? (
@@ -239,7 +239,7 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
             data={Array.from({ length: verseCount }, (_, i) => i + 1)}
             keyExtractor={(n) => String(n)}
             numColumns={verseColumns}
-            contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
+            contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
             columnWrapperStyle={{ gap: verseGap }}
             ListHeaderComponent={
               <Body style={{ fontFamily: theme.fontFamily.sansSemiBold, marginBottom: theme.spacing.md }}>
@@ -287,11 +287,7 @@ function BookPill({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const isNew = book.testament === 'new';
-  const softBg = isNew ? theme.colors.accentSoft : theme.colors.primarySoft;
-  const solidBg = isNew ? theme.colors.accent : theme.colors.primary;
-  const softText = isNew ? theme.colors.accent : theme.colors.primary;
-  const solidText = isNew ? theme.colors.onAccent : theme.colors.onPrimary;
+  const tint = book.testament === 'new' ? theme.colors.accent : theme.colors.primary;
 
   return (
     <PressableScale onPress={onPress} scaleTo={0.94} style={{ width, marginBottom: theme.spacing.xs }}>
@@ -304,16 +300,18 @@ function BookPill({
           paddingHorizontal: 4,
           paddingVertical: 4,
           borderRadius: theme.radius.pill,
-          backgroundColor: isSelected ? solidBg : softBg,
+          backgroundColor: theme.colors.surfaceMuted,
+          borderWidth: isSelected ? 1.5 : 0,
+          borderColor: tint,
         }}
       >
         <Body
-          numberOfLines={2}
+          numberOfLines={1}
           style={{
             textAlign: 'center',
-            fontFamily: theme.fontFamily.sansSemiBold,
-            fontSize: theme.fontSize.xs,
-            color: isSelected ? solidText : softText,
+            fontFamily: theme.fontFamily.sansBold,
+            fontSize: theme.fontSize.sm,
+            color: tint,
           }}
         >
           {label}

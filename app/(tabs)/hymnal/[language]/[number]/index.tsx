@@ -10,7 +10,6 @@ import { Heart, Library, Pause, Play, SheetMusic } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 import { getHymn, HymnalLanguage } from '@/database/hymnal';
 import { toggleHymnFavorite, getFavoriteHymnNumbers } from '@/database/hymnFavorites';
-import { getHymnNote } from '@/database/hymnNotes';
 import { getHymnAudioModule, hasHymnAudio } from '@/database/hymnAudioAssets';
 import { hasHymnSheetMusic } from '@/database/hymnSheetMusicAssets';
 import { resolveAssetUri } from '@/database/resolveAssetUri';
@@ -20,6 +19,7 @@ import { HymnalLanguageSheet, HymnalLanguageSheetHandle } from '@/components/hym
 import { showAlert } from '@/components/ui/AppAlert';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { useScrollToHideTabBar } from '@/hooks/useTabBarVisibility';
 import { Body, Heading } from '@/components/ui/Typography';
 
 export default function HymnDetailScreen() {
@@ -35,6 +35,7 @@ export default function HymnDetailScreen() {
   const [isFavorite, setIsFavorite] = useState(false);
   const languageSheetRef = useRef<HymnalLanguageSheetHandle>(null);
   const { nowPlaying, playing, play, pause, resume } = useAudioPlayerContext();
+  const { onScroll, scrollEventThrottle } = useScrollToHideTabBar();
 
   useEffect(() => {
     getFavoriteHymnNumbers(db).then((favorites) => setIsFavorite(favorites.has(num)));
@@ -128,49 +129,16 @@ export default function HymnDetailScreen() {
 
   if (!hymn) return <PageLoader />;
 
-  const note = getHymnNote(num);
-
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
       <GestureDetector gesture={swipeGesture}>
-        <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}>
-          <Heading style={{ marginBottom: theme.spacing.md }}>{hymn.title}</Heading>
-
-          {note && (
-            <View
-              style={{
-                marginBottom: theme.spacing.lg,
-                paddingBottom: theme.spacing.md,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.colors.border,
-              }}
-            >
-              {(note.author || note.composer) && (
-                <Body style={{ fontSize: theme.fontSize.sm, color: theme.colors.textMuted }}>
-                  {[note.author && `Words: ${note.author}`, note.composer && `Music: ${note.composer}`]
-                    .filter(Boolean)
-                    .join('   ·   ')}
-                </Body>
-              )}
-              {note.verseText && (
-                <Body
-                  style={{
-                    fontFamily: theme.fontFamily.serifItalic,
-                    fontSize: theme.fontSize.sm,
-                    color: theme.colors.textMuted,
-                    marginTop: theme.spacing.xs,
-                  }}
-                >
-                  “{note.verseText}”{note.verseRef ? ` — ${note.verseRef}` : ''}
-                </Body>
-              )}
-              {note.copyright && (
-                <Body style={{ fontSize: theme.fontSize.xs, color: theme.colors.textFaint, marginTop: theme.spacing.xs }}>
-                  {note.copyright}
-                </Body>
-              )}
-            </View>
-          )}
+        <ScrollView
+          contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xl }}
+          onScroll={onScroll}
+          scrollEventThrottle={scrollEventThrottle}
+          showsVerticalScrollIndicator={false}
+        >
+          <Heading style={{ marginBottom: theme.spacing.md, textAlign: 'center' }}>{hymn.title}</Heading>
 
           {hymn.lyrics.split('\n').map((line, i) => {
             const isChorus = /^chorus[:.]?\s*$/i.test(line.trim());
@@ -181,6 +149,7 @@ export default function HymnDetailScreen() {
                   fontFamily: isChorus ? theme.fontFamily.serifBold : theme.fontFamily.serifRegular,
                   fontSize: theme.fontSize.md,
                   lineHeight: theme.lineHeight.lg,
+                  textAlign: 'center',
                 }}
               >
                 {line || ' '}

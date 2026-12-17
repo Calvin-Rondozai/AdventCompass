@@ -66,13 +66,16 @@ export default function NoteEditorScreen() {
   const theme = useTheme();
   const db = useSQLiteContext();
   const navigation = useNavigation();
-  const params = useLocalSearchParams<{ id: string; linkedVerse?: string; category?: string }>();
+  const params = useLocalSearchParams<{ id: string; linkedVerse?: string; category?: string; initialContent?: string }>();
   const isNew = params.id === 'new';
 
   const [existing, setExisting] = useState<Note | null>(null);
   const [loaded, setLoaded] = useState(isNew);
-  const [title, setTitle] = useState('');
-  const [blocks, setBlocks] = useState<NoteBlock[]>([emptyTextBlock()]);
+  const [title, setTitle] = useState(params.linkedVerse ?? '');
+  const [blocks, setBlocks] = useState<NoteBlock[]>(() => {
+    const seed = params.initialContent?.trim();
+    return seed ? [{ id: newLocalId(), type: 'text', text: seed }] : [emptyTextBlock()];
+  });
   const [category, setCategory] = useState<NoteCategory>((params.category as NoteCategory) || 'personal');
   const [color, setColor] = useState<HighlightColor | null>(null);
   const [reminderEnabled, setReminderEnabled] = useState(false);

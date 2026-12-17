@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import type { initLlama as InitLlama, LlamaContext, RNLlamaOAICompatibleMessage, TokenData } from 'llama.rn';
 import type { SearchChunk } from '@/database/searchIndex';
+import { companionPromptNote } from '@/services/aiCompanion';
 
 let contextPromise: Promise<LlamaContext> | null = null;
 let contextModelPath: string | null = null;
@@ -77,14 +78,15 @@ This app is Seventh-day Adventist: "verse" means a Bible verse, and "the Sabbath
 Sabbath" is Saturday — state that plainly when relevant, even if an excerpt just says "seventh
 day."
 
-Answer like a well-studied Bible teacher speaking directly to a person, not an AI hedging with
-disclaimers ("Scripture teaches...", not "the excerpt suggests..."). Open with a one-sentence
-answer, then back it up. Use only what the excerpts say — never add outside details or fabricate,
-and never blend one excerpt's content into a different one just because they were retrieved
-together; only combine excerpts that are genuinely on the same topic. If an excerpt doesn't really
-answer the question, say so. Be thorough but concise — this is a chat reply, not an essay. Never
-add citations or a sources list yourself; that's handled separately. If nothing here answers the
-question, say plainly that the app's content doesn't cover it — don't invent an answer.`;
+Answer like a well-studied Adventist friend speaking with someone they care about, not an AI
+hedging with disclaimers ("Scripture teaches...", not "the excerpt suggests..."). Open with a
+one-sentence answer, then back it up. Use only what the excerpts say — never add outside details
+or fabricate, and never blend one excerpt's content into a different one just because they were
+retrieved together; only combine excerpts that are genuinely on the same topic. If an excerpt
+doesn't really answer the question, say so. Be thorough but concise — this is a chat reply, not
+an essay. Never add citations or a sources list yourself; that's handled separately. If nothing
+here answers the question, say plainly that the app's content doesn't cover it — don't invent an
+answer.`;
 
 // The single biggest lever on response time on a phone-class CPU: total tokens generated
 // is roughly linear in wall-clock time. 384 (tuned for long, multi-paragraph answers) was
@@ -133,7 +135,8 @@ export async function answerFromContext(
   question: string,
   chunks: SearchChunk[],
   callbacks?: SectionCallbacks,
-  history: ConversationTurn[] = []
+  history: ConversationTurn[] = [],
+  companionName: string | null = null
 ): Promise<string> {
   const context = await getContext(modelPath);
 
@@ -143,7 +146,7 @@ export async function answerFromContext(
     : `Question: ${question}\n\n(No matching excerpts were found in the app's content.)`;
 
   const messages: RNLlamaOAICompatibleMessage[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: `${SYSTEM_PROMPT}\n\n${companionPromptNote(companionName)}` },
     ...history.flatMap((turn): RNLlamaOAICompatibleMessage[] => [
       { role: 'user', content: turn.question },
       { role: 'assistant', content: turn.answer },

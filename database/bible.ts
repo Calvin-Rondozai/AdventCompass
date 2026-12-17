@@ -139,14 +139,24 @@ export async function searchVerses(
   db: SQLiteDatabase,
   translation: string,
   query: string,
-  limit = 50
+  limit = 200
 ): Promise<Verse[]> {
   const trimmed = query.trim();
-  if (trimmed.length < 3) return [];
+  if (trimmed.length < 2) return [];
+  const tokens = trimmed.split(/\s+/).filter((t) => t.length >= 2);
+  if (tokens.length <= 1) {
+    return db.getAllAsync<Verse>(
+      'SELECT * FROM bible WHERE translation = ? AND text LIKE ? ORDER BY id LIMIT ?',
+      translation,
+      `%${trimmed}%`,
+      limit
+    );
+  }
+  const clauses = tokens.map(() => 'text LIKE ?').join(' AND ');
   return db.getAllAsync<Verse>(
-    'SELECT * FROM bible WHERE translation = ? AND text LIKE ? ORDER BY id LIMIT ?',
+    `SELECT * FROM bible WHERE translation = ? AND ${clauses} ORDER BY id LIMIT ?`,
     translation,
-    `%${trimmed}%`,
+    ...tokens.map((t) => `%${t}%`),
     limit
   );
 }

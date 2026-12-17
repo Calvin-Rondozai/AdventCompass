@@ -1,12 +1,13 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { FlatList, TextInput, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { ChevronRight, Search } from '@/components/ui/Icon';
+import { ChevronRight } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { EgwBook, getEgwBook } from '@/database/egwBooks';
+import { useHeaderSearch } from '@/components/navigation/useHeaderSearch';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Label } from '@/components/ui/Typography';
@@ -18,7 +19,7 @@ export default function EgwChapterListScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const [book, setBook] = useState<EgwBook | undefined>(undefined);
   const [failed, setFailed] = useState(false);
-  const [query, setQuery] = useState('');
+  const query = useHeaderSearch('Search chapters');
   const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
@@ -68,34 +69,6 @@ export default function EgwChapterListScreen() {
         data={chapters}
         keyExtractor={(item) => String(item.number)}
         contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
-        ListHeaderComponent={
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: theme.colors.surface,
-              borderRadius: theme.radius.lg,
-              paddingHorizontal: theme.spacing.sm,
-              marginBottom: theme.spacing.md,
-              ...theme.shadow.subtle,
-            }}
-          >
-            <Search size={16} color={theme.colors.textFaint} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search chapters"
-              placeholderTextColor={theme.colors.textFaint}
-              style={{
-                flex: 1,
-                padding: theme.spacing.sm,
-                color: theme.colors.text,
-                fontFamily: theme.fontFamily.sansRegular,
-                fontSize: theme.fontSize.base,
-              }}
-            />
-          </View>
-        }
         ListEmptyComponent={
           <Body style={{ color: theme.colors.textMuted, textAlign: 'center', marginTop: theme.spacing.lg }}>
             No chapters match "{query}".

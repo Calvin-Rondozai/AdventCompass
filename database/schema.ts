@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 export const CREATE_TABLES_SQL = `
 CREATE TABLE IF NOT EXISTS bible (
@@ -215,4 +215,34 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_egw_highlights_para ON egw_highlights (boo
 CREATE UNIQUE INDEX IF NOT EXISTS idx_egw_chapters_lookup ON egw_chapters (book_code, chapter_number);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sabbath_answers_block ON sabbath_answers (quarter_id, week, day, block_index);
 CREATE INDEX IF NOT EXISTS idx_sabbath_highlights_lookup ON sabbath_highlights (quarter_id, week, day, block_index);
+
+-- Bible Scroll (Reels-style verse/promise/EGW feed). Events power the ranking
+-- weights; likes/saves are the user-facing state shown on each card.
+CREATE TABLE IF NOT EXISTS bible_scroll_likes (
+  item_id TEXT PRIMARY KEY NOT NULL,
+  created_date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bible_scroll_saves (
+  item_id TEXT PRIMARY KEY NOT NULL,
+  kind TEXT NOT NULL,
+  topic TEXT NOT NULL,
+  text TEXT NOT NULL,
+  attribution TEXT NOT NULL,
+  book TEXT,
+  chapter INTEGER,
+  verse INTEGER,
+  verse_end INTEGER,
+  egw_code TEXT,
+  created_date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bible_scroll_events (
+  id INTEGER PRIMARY KEY NOT NULL,
+  item_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  topic TEXT NOT NULL,
+  action TEXT NOT NULL,
+  created_date TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bible_scroll_events_topic ON bible_scroll_events (topic, action);
+CREATE INDEX IF NOT EXISTS idx_bible_scroll_events_kind ON bible_scroll_events (kind, action);
 `;

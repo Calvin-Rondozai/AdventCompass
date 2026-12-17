@@ -71,7 +71,7 @@ export default function HymnSheetMusicScreen() {
   if (!hymn) return <PageLoader />;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
       <ScrollView
         scrollEnabled={!anyPageZoomed}
         contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl, gap: theme.spacing.md }}

@@ -22,6 +22,7 @@ import {
   DownloadProgress,
 } from '@/services/aiModel';
 import { AI_INFERENCE_AVAILABLE, askAssistant, ChatMessage, resetConversation, restoreConversationHistory } from '@/services/aiAssistant';
+import { companionGreeting, getCompanionName } from '@/services/aiCompanion';
 import { warmContext } from '@/services/llm';
 import { AnswerMode, getAnswerMode, setAnswerMode } from '@/services/aiSettings';
 import { GROQ_AVAILABLE } from '@/services/groqAssistant';
@@ -35,11 +36,13 @@ import { VersePopup, VerseRef } from '@/components/bible/VersePopup';
 import { Body, Label } from '@/components/ui/Typography';
 import { newLocalId } from '@/utils/localId';
 
-const GREETING: ChatMessage = {
-  id: 'greeting',
-  role: 'assistant',
-  text: "Hi! Ask me about a verse, a topic, or what the Bible or Ellen White's writings say. I'll always say exactly where an answer came from.",
-};
+function greetingMessage(name: string | null): ChatMessage {
+  return {
+    id: 'greeting',
+    role: 'assistant',
+    text: companionGreeting(name),
+  };
+}
 
 // Reveals `target` a few characters at a time on a steady clock, rather than snapping to
 // whatever arrived — both the offline (llama.rn) and online (Groq SSE) paths already
@@ -251,7 +254,7 @@ export default function AIAssistantScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [popupRef, setPopupRef] = useState<VerseRef>(null);
   const [progress, setProgress] = useState<DownloadProgress | null>(() => getLastDownloadProgress());
-  const [messages, setMessages] = useState<(ChatMessage & { at: number })[]>([{ ...GREETING, at: Date.now() }]);
+  const [messages, setMessages] = useState<(ChatMessage & { at: number })[]>([{ ...greetingMessage(null), at: Date.now() }]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -270,10 +273,12 @@ export default function AIAssistantScreen() {
   // but the model had no idea any of it happened — the very next message was silently
   // treated as the start of a brand new conversation instead of a real follow-up.
   useEffect(() => {
-    loadChatHistory(db).then((stored) => {
+    Promise.all([loadChatHistory(db), getCompanionName(db)]).then(([stored, name]) => {
       if (stored && stored.length > 0) {
         setMessages(stored);
         restoreConversationHistory(reconstructTurns(stored));
+      } else {
+        setMessages([{ ...greetingMessage(name), at: Date.now() }]);
       }
       setHistoryLoaded(true);
     });
@@ -288,7 +293,9 @@ export default function AIAssistantScreen() {
 
   const handleClearChat = useCallback(() => {
     resetConversation();
-    setMessages([{ ...GREETING, at: Date.now() }]);
+    getCompanionName(db).then((name) => {
+      setMessages([{ ...greetingMessage(name), at: Date.now() }]);
+    });
     clearChatHistory(db).catch(() => {});
     setSettingsVisible(false);
   }, [db]);
@@ -403,7 +410,7 @@ export default function AIAssistantScreen() {
       headerTitleAlign: 'center',
       headerTitle: () => (
         <View style={{ alignItems: 'center' }}>
-          <Body style={{ fontFamily: theme.fontFamily.serifSemiBold, fontSize: theme.fontSize.md, textAlign: 'center' }}>
+          <Body style={{ fontFamily: theme.fontFamily.serifBold, fontSize: theme.fontSize.lg, textAlign: 'center' }}>
             Hello C
           </Body>
           <Label style={{ fontSize: 10, letterSpacing: 0.5, textAlign: 'center' }}>BIBLE ASSISTANT</Label>

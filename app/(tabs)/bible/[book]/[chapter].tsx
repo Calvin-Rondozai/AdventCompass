@@ -1,40 +1,38 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Modal, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollView, ToastAndroid, View } from 'react-native';
+import { BackHandler, Modal, Platform, Pressable, ScrollView, Share, ToastAndroid, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { runOnJS } from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
-import { ArrowLeft, Bookmark, Columns, ChevronDown, Copy, Library, Link2, NotebookPen, Palette, Volume2, X } from '@/components/ui/Icon';
+import { Bookmark, ChevronDown, CloseCircle, Columns, Copy, Library, Link2, NotebookPen, Palette, ShareIcon, Volume2, X } from '@/components/ui/Icon';
+import { IosHeaderBack } from '@/components/navigation/IosHeaderBack';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { getChapterVerses, Verse } from '@/database/bible';
 import { getAdjacentChapter } from '@/database/bibleBooks';
 import { getBookmarksForChapter, toggleBookmark } from '@/database/bookmarks';
-import { getHighlightsForChapter, toggleHighlightColor, HIGHLIGHT_COLORS, HighlightColor } from '@/database/highlights';
+import { getHighlightsForChapter, toggleHighlightColor, HIGHLIGHT_COLORS, HIGHLIGHT_HEX, HIGHLIGHT_SWATCH, HighlightColor } from '@/database/highlights';
 import { formatVerseRefMulti, getNotesForVerse, getVersesWithNotes } from '@/database/notes';
 import { getCrossReferences } from '@/database/crossReferences';
 import { getCommentaryVersesForChapter } from '@/database/sdaCommentary';
 import { getLocalizedBookName } from '@/database/bookNames';
 import { useReadingPosition } from '@/hooks/useReadingPosition';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
-import { useTabBarVisibility } from '@/hooks/useTabBarVisibility';
+import { useScrollToHideTabBar, useTabBarVisibility } from '@/hooks/useTabBarVisibility';
 import { useReadAloud } from '@/hooks/useReadAloud';
-import { prefetchVoices } from '@/services/speechEngine';
 import { synthesizeChunksToFile } from '@/services/ttsFileEngine';
 import { useAudioPlayerContext } from '@/contexts/AudioPlayerProvider';
+import { PLAY_STORE_URL } from '@/constants/legal';
+import { IconTip } from '@/components/ui/IconTip';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { TranslationSheet } from '@/components/bible/TranslationSheet';
 import { ReadAloudBar } from '@/components/reader/ReadAloudBar';
 import { VoiceSettingsSheet } from '@/components/reader/VoiceSettingsSheet';
 import { showAlert } from '@/components/ui/AppAlert';
+import { PageLoader } from '@/components/ui/PageLoader';
 import { Body, Label } from '@/components/ui/Typography';
-
-const HIGHLIGHT_HEX: Record<'light' | 'dark', Record<HighlightColor, string>> = {
-  light: { yellow: '#FEF3C7', green: '#D1FAE5', blue: '#DBEAFE', pink: '#FCE7F3' },
-  dark: { yellow: '#4A3B12', green: '#0F3D2E', blue: '#0F2A4A', pink: '#3D1530' },
-};
 
 export default function ChapterReaderScreen() {
   const theme = useTheme();
@@ -43,6 +41,7 @@ export default function ChapterReaderScreen() {
   const { setPosition } = useReadingPosition();
   const { translation, setTranslation } = useBibleTranslation();
   const { setVisible: setTabBarVisible } = useTabBarVisibility();
+  const { onScroll, scrollEventThrottle } = useScrollToHideTabBar();
   const { book: rawBook, chapter: rawChapter, verse: rawVerse } = useLocalSearchParams<{
     book: string;
     chapter: string;
@@ -116,6 +115,7 @@ export default function ChapterReaderScreen() {
     const localizedBook = getLocalizedBookName(translation, book);
     navigation.setOptions({
       title: `${localizedBook} ${chapter}`,
+      headerTitleAlign: 'left',
       headerBackTitle: localizedBook,
       // A plain string `title` (above) is only used as the fallback/back-button label —
       // the actual rendered title is this bordered two-zone pill: book+chapter on the
@@ -124,19 +124,17 @@ export default function ChapterReaderScreen() {
       // the right (tappable, opens TranslationSheet), split by a single divider line
       // inside one shared outline.
       headerTitle: () => (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'stretch',
-            alignSelf: 'flex-start',
-            borderWidth: 1.5,
-            borderColor: theme.colors.primary,
-            borderRadius: theme.radius.pill,
-            overflow: 'hidden',
-          }}
-        >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: -8 }}>
           <PressableScale onPress={openChapterPicker} scaleTo={0.97}>
-            <View style={{ paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs, justifyContent: 'center' }}>
+            <View
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderWidth: 1.5,
+                borderColor: theme.colors.primary,
+                borderRadius: 999,
+              }}
+            >
               <Body
                 style={{
                   fontFamily: theme.fontFamily.serifSemiBold,
@@ -149,9 +147,19 @@ export default function ChapterReaderScreen() {
               </Body>
             </View>
           </PressableScale>
-          <View style={{ width: 1.5, backgroundColor: theme.colors.primary }} />
           <PressableScale onPress={() => setShowVersionSheet(true)} scaleTo={0.97}>
-            <View style={{ paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs, justifyContent: 'center' }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderWidth: 1.5,
+                borderColor: theme.colors.primary,
+                borderRadius: 999,
+              }}
+            >
               <Body
                 style={{
                   fontFamily: theme.fontFamily.sansSemiBold,
@@ -161,6 +169,7 @@ export default function ChapterReaderScreen() {
               >
                 {translation}
               </Body>
+              <ChevronDown size={14} color={theme.colors.primary} />
             </View>
           </PressableScale>
         </View>
@@ -169,22 +178,19 @@ export default function ChapterReaderScreen() {
       // reading plan, a note), this stack has no prior entry, so the default back
       // button is absent — always provide a way back to the book list. The hardware
       // back button above is wired to the exact same goBack() so both always agree.
-      headerLeft: () => (
-        <PressableScale onPress={goBack} style={{ padding: theme.spacing.xs }}>
-          <ArrowLeft size={22} color={theme.colors.text} strokeWidth={2} />
-        </PressableScale>
-      ),
+      headerLeft: () => <IosHeaderBack canGoBack onPress={goBack} />,
       headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <PressableScale onPress={toggleReadAloudOpen} style={{ padding: theme.spacing.xs }}>
+          <IconTip label="Read aloud" onPress={toggleReadAloudOpen} style={{ padding: theme.spacing.xs }}>
             <Volume2 size={18} color={readAloudOpen ? theme.colors.primary : theme.colors.text} />
-          </PressableScale>
-          <PressableScale
+          </IconTip>
+          <IconTip
+            label={compareTranslation ? 'Exit compare' : 'Compare versions'}
             onPress={() => (compareTranslation ? setCompareTranslation(null) : setShowCompareSheet(true))}
             style={{ padding: theme.spacing.xs }}
           >
             <Columns size={18} color={compareTranslation ? theme.colors.primary : theme.colors.text} />
-          </PressableScale>
+          </IconTip>
         </View>
       ),
     });
@@ -195,17 +201,6 @@ export default function ChapterReaderScreen() {
   useEffect(() => {
     return () => setTabBarVisible(true);
   }, [setTabBarVisible]);
-
-  // Previously this only fired once the read-aloud bar itself was opened (a clearer
-  // signal of intent), but that left the native voice-enumeration call — 1–3+ seconds
-  // on Android — still in flight when someone opened the bar and went straight for its
-  // settings gear, so the Read Aloud sheet rendered with an empty/"loading" voice list
-  // for however much of that window was left. Starting it here instead, the moment this
-  // screen mounts, gives it the whole time the chapter is being read to finish, so by
-  // the time Read Aloud (and its settings) is actually opened it's already cached.
-  useEffect(() => {
-    prefetchVoices().catch(() => {});
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -381,19 +376,58 @@ export default function ChapterReaderScreen() {
     const verseLabel =
       isContiguous && versesArr.length > 1 ? `${versesArr[0]}-${versesArr[versesArr.length - 1]}` : versesArr.join(',');
     const reference = `${getLocalizedBookName(translation, book)} ${chapter}:${verseLabel} (${translation})`;
-    await Clipboard.setStringAsync(`${selectedTexts.join(' ')}\n\n${reference}`);
+    const payload = `${selectedTexts.join('\n')}\n\n${reference}\n\n${PLAY_STORE_URL}`;
+    await Clipboard.setStringAsync(payload);
     if (Platform.OS === 'android') ToastAndroid.show('Copied to clipboard', ToastAndroid.SHORT);
     clearSelection();
   }, [selectedVerses, verses, book, chapter, translation, clearSelection]);
 
+  const handleShareSelection = useCallback(async () => {
+    const versesArr = [...selectedVerses].sort((a, b) => a - b);
+    const selectedTexts = versesArr
+      .map((v) => verses.find((x) => x.verse === v))
+      .filter((v): v is Verse => !!v)
+      .map((v) => `${v.verse} ${v.text}`);
+    const isContiguous = versesArr.every((v, i) => i === 0 || v === versesArr[i - 1] + 1);
+    const verseLabel =
+      isContiguous && versesArr.length > 1 ? `${versesArr[0]}-${versesArr[versesArr.length - 1]}` : versesArr.join(',');
+    const reference = `${getLocalizedBookName(translation, book)} ${chapter}:${verseLabel} (${translation})`;
+    await Share.share({
+      message: `${selectedTexts.join('\n')}\n\n${reference}\n\n${PLAY_STORE_URL}`,
+    }).catch(() => {});
+    clearSelection();
+  }, [selectedVerses, verses, book, chapter, translation, clearSelection]);
+
+  const handleClearHighlights = useCallback(async () => {
+    const versesToClear = [...selectedVerses];
+    const nextHighlights = new Map(highlights);
+    for (const v of versesToClear) {
+      const current = highlights.get(v);
+      if (!current) continue;
+      await toggleHighlightColor(db, book, chapter, v, current);
+      nextHighlights.delete(v);
+    }
+    setHighlights(nextHighlights);
+    clearSelection();
+  }, [db, book, chapter, selectedVerses, highlights, clearSelection]);
+
   const handleAddNoteFromSelection = useCallback(() => {
-    const versesArr = [...selectedVerses];
+    const versesArr = [...selectedVerses].sort((a, b) => a - b);
+    const selectedTexts = versesArr
+      .map((v) => verses.find((x) => x.verse === v))
+      .filter((v): v is Verse => !!v)
+      .map((v) => `${v.verse} ${v.text}`);
+    const isContiguous = versesArr.every((v, i) => i === 0 || v === versesArr[i - 1] + 1);
+    const verseLabel =
+      isContiguous && versesArr.length > 1 ? `${versesArr[0]}-${versesArr[versesArr.length - 1]}` : versesArr.join(',');
+    const reference = formatVerseRefMulti(book, chapter, versesArr);
+    const content = `${selectedTexts.join('\n')}\n\n${getLocalizedBookName(translation, book)} ${chapter}:${verseLabel} (${translation})`;
     clearSelection();
     router.push({
       pathname: '/notes/[id]',
-      params: { id: 'new', linkedVerse: formatVerseRefMulti(book, chapter, versesArr), category: 'bible_study' },
+      params: { id: 'new', linkedVerse: reference, category: 'bible_study', initialContent: content },
     });
-  }, [book, chapter, selectedVerses, clearSelection]);
+  }, [book, chapter, selectedVerses, verses, translation, clearSelection]);
 
   const handleOpenNotes = useCallback(
     async (verse: number) => {
@@ -429,7 +463,7 @@ export default function ChapterReaderScreen() {
       const { file, chunkOffsets } = await synthesizeChunksToFile(
         readAloudChunks,
         backgroundTitle,
-        { voice: readAloud.voice, rate: readAloud.rate },
+        { voice: null, rate: readAloud.rate },
         (done, total) => setRenderProgress({ done, total })
       );
       audioPlayer.play(file.uri, backgroundTitle, chunkOffsets);
@@ -439,7 +473,7 @@ export default function ChapterReaderScreen() {
     } finally {
       setRenderProgress(null);
     }
-  }, [renderProgress, readAloudChunks, backgroundTitle, readAloud.voice, readAloud.rate, audioPlayer]);
+  }, [renderProgress, readAloudChunks, backgroundTitle, readAloud.rate, audioPlayer]);
 
   const handleCloseReadAloud = useCallback(() => {
     readAloud.stop();
@@ -469,50 +503,18 @@ export default function ChapterReaderScreen() {
       }
     });
 
-  const lastScrollY = useRef(0);
-  const handleScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const y = e.nativeEvent.contentOffset.y;
-      const delta = y - lastScrollY.current;
-      if (delta > 8 && y > 40) setTabBarVisible(false);
-      else if (delta < -8 || y <= 0) setTabBarVisible(true);
-      lastScrollY.current = y;
-    },
-    [setTabBarVisible]
-  );
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
       <GestureDetector gesture={swipeGesture}>
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
-          onScroll={handleScroll}
-          scrollEventThrottle={32}
+          contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xl }}
+          onScroll={onScroll}
+          scrollEventThrottle={scrollEventThrottle}
+          showsVerticalScrollIndicator={false}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: theme.spacing.sm, gap: theme.spacing.md }}>
-            {/* Same toggle as the header's Columns icon — kept here too, labeled, since an
-                unlabeled header icon is easy to miss as "the compare feature" entirely. */}
-            <PressableScale
-              onPress={() => (compareTranslation ? setCompareTranslation(null) : setShowCompareSheet(true))}
-              scaleTo={0.97}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Columns size={14} color={theme.colors.primary} />
-                <Label style={{ color: theme.colors.primary }}>{compareTranslation ? 'Exit compare' : 'Compare'}</Label>
-              </View>
-            </PressableScale>
-            {compareTranslation && (
-              <PressableScale onPress={() => setShowCompareSheet(true)} scaleTo={0.97}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Label style={{ color: theme.colors.primary }}>vs {compareTranslation}</Label>
-                  <ChevronDown size={12} color={theme.colors.primary} />
-                </View>
-              </PressableScale>
-            )}
-          </View>
           {loading ? (
-            <Body style={{ color: theme.colors.textMuted }}>Loading…</Body>
+            <PageLoader />
           ) : compareTranslation ? (
             verses.map((v) => (
               <View key={v.id} style={{ flexDirection: 'row', marginBottom: theme.spacing.md, gap: theme.spacing.sm }}>
@@ -523,6 +525,7 @@ export default function ChapterReaderScreen() {
                       fontFamily: theme.fontFamily.serifRegular,
                       fontSize: theme.fontSize.sm,
                       lineHeight: theme.lineHeight.md,
+                      textAlign: 'justify',
                     }}
                   >
                     {v.text}
@@ -537,6 +540,7 @@ export default function ChapterReaderScreen() {
                       fontSize: theme.fontSize.sm,
                       lineHeight: theme.lineHeight.md,
                       color: compareVerses.has(v.verse) ? theme.colors.text : theme.colors.textFaint,
+                      textAlign: 'justify',
                     }}
                   >
                     {compareVerses.get(v.verse) ?? '(no text)'}
@@ -605,6 +609,7 @@ export default function ChapterReaderScreen() {
                         fontFamily: theme.fontFamily.serifRegular,
                         fontSize: theme.fontSize.md,
                         lineHeight: theme.lineHeight.lg,
+                        textAlign: 'justify',
                       }}
                     >
                       {v.text}
@@ -655,44 +660,53 @@ export default function ChapterReaderScreen() {
             borderTopWidth: 1,
             borderTopColor: theme.colors.border,
             backgroundColor: theme.colors.surface,
-            padding: theme.spacing.md,
+            paddingHorizontal: theme.spacing.md,
+            paddingVertical: theme.spacing.lg,
           }}
         >
           {showColorRow && (
-            <View style={{ flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: theme.spacing.md }}>
               {HIGHLIGHT_COLORS.map((color) => (
                 <PressableScale key={color} onPress={() => handleHighlightSelection(color)} scaleTo={0.85}>
                   <View
                     style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: theme.radius.pill,
-                      backgroundColor: swatchHex[color],
+                      width: 44,
+                      height: 44,
+                      borderRadius: 22,
+                      backgroundColor: HIGHLIGHT_SWATCH[theme.scheme][color],
+                      borderWidth: 2,
+                      borderColor: theme.colors.surface,
                     }}
                   />
                 </PressableScale>
               ))}
+              <IconTip label="Remove highlight" onPress={handleClearHighlights}>
+                <CloseCircle size={44} color={theme.colors.danger} fill={theme.colors.danger} />
+              </IconTip>
             </View>
           )}
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Body style={{ flex: 1, color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>
+            <Body style={{ flex: 1, fontSize: theme.fontSize.base }}>
               {selectedVerses.size} verse{selectedVerses.size > 1 ? 's' : ''} selected
             </Body>
-            <PressableScale onPress={handleCopySelection} style={{ padding: theme.spacing.xs }}>
-              <Copy size={20} color={theme.colors.primary} strokeWidth={1.75} />
-            </PressableScale>
-            <PressableScale onPress={handleBookmarkSelection} style={{ padding: theme.spacing.xs }}>
-              <Bookmark size={20} color={theme.colors.accent} strokeWidth={1.75} />
-            </PressableScale>
-            <PressableScale onPress={() => setShowColorRow((v) => !v)} style={{ padding: theme.spacing.xs }}>
-              <Palette size={20} color={theme.colors.primary} strokeWidth={1.75} />
-            </PressableScale>
-            <PressableScale onPress={handleAddNoteFromSelection} style={{ padding: theme.spacing.xs }}>
-              <NotebookPen size={20} color={theme.colors.primary} strokeWidth={1.75} />
-            </PressableScale>
-            <PressableScale onPress={clearSelection} style={{ padding: theme.spacing.xs }}>
-              <X size={20} color={theme.colors.textMuted} strokeWidth={1.75} />
-            </PressableScale>
+            <IconTip label="Copy" onPress={handleCopySelection} style={{ padding: 8 }}>
+              <Copy size={24} color={theme.colors.primary} strokeWidth={1.75} />
+            </IconTip>
+            <IconTip label="Share" onPress={handleShareSelection} style={{ padding: 8 }}>
+              <ShareIcon size={24} color={theme.colors.primary} strokeWidth={1.75} />
+            </IconTip>
+            <IconTip label="Bookmark" onPress={handleBookmarkSelection} style={{ padding: 8 }}>
+              <Bookmark size={24} color={theme.colors.accent} strokeWidth={1.75} />
+            </IconTip>
+            <IconTip label="Highlight" onPress={() => setShowColorRow((v) => !v)} style={{ padding: 8 }}>
+              <Palette size={24} color={theme.colors.primary} strokeWidth={1.75} />
+            </IconTip>
+            <IconTip label="Add note" onPress={handleAddNoteFromSelection} style={{ padding: 8 }}>
+              <NotebookPen size={24} color={theme.colors.primary} strokeWidth={1.75} />
+            </IconTip>
+            <IconTip label="Cancel" onPress={clearSelection} style={{ padding: 8 }}>
+              <X size={24} color={theme.colors.textMuted} strokeWidth={1.75} />
+            </IconTip>
           </View>
         </View>
       )}
@@ -731,8 +745,6 @@ export default function ChapterReaderScreen() {
         visible={voiceSettingsOpen}
         rate={readAloud.rate}
         onSelectRate={readAloud.setRate}
-        voice={readAloud.voice}
-        onSelectVoice={readAloud.setVoice}
         onClose={() => setVoiceSettingsOpen(false)}
       />
 

@@ -10,6 +10,7 @@ import {
   CalendarClock,
   Gift,
   HandCoins,
+  Flame,
   Heart,
   HeartHandshake,
   Info,
@@ -21,6 +22,7 @@ import {
 } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
+import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body } from '@/components/ui/Typography';
 
@@ -40,6 +42,7 @@ const SECTIONS = [
   {
     key: 'tools',
     items: [
+      { href: '/more/bible-scroll', Icon: Flame, title: 'Bible Scroll' },
       { href: '/more/prayer', Icon: HeartHandshake, title: 'Prayer Journal' },
       { href: '/more/offertory', Icon: HandCoins, title: 'Offertory Reading' },
       { href: '/more/topical-verses', Icon: Heart, title: 'Topical Verses' },
@@ -59,13 +62,14 @@ const SECTIONS = [
 
 export default function MoreMenuScreen() {
   const theme = useTheme();
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
-      <ScrollView contentContainerStyle={{ paddingVertical: theme.spacing.sm }}>
+      <ScrollView
+        contentContainerStyle={{ paddingVertical: theme.spacing.sm, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
+      >
         {SECTIONS.map((section, sectionIndex) => (
           <View key={section.key} style={{ marginTop: sectionIndex === 0 ? 0 : theme.spacing.lg }}>
-            {section.items.map(({ href, Icon, title }, itemIndex) => (
+            {section.items.map(({ href, Icon, title }) => (
               <PressableScale key={href} onPress={() => router.push(href)} scaleTo={0.99}>
                 <View
                   style={{
@@ -73,8 +77,6 @@ export default function MoreMenuScreen() {
                     alignItems: 'center',
                     paddingVertical: theme.spacing.md,
                     paddingHorizontal: theme.spacing.lg,
-                    borderBottomWidth: itemIndex === section.items.length - 1 ? 0 : 1,
-                    borderBottomColor: theme.colors.border,
                   }}
                 >
                   <Icon size={24} color={theme.colors.primary} strokeWidth={1.75} />

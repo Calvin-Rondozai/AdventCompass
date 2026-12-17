@@ -8,6 +8,13 @@ import { ensureSearchIndexBuilt, searchContent, SearchChunk } from '@/database/s
 import { getVerseRange } from '@/database/bible';
 import { findScriptureRefs } from '@/database/scriptureRefs';
 import { getKv } from '@/database/kv';
+import {
+  companionGreeting,
+  extractCompanionName,
+  getCompanionName,
+  nameAck,
+  setCompanionName,
+} from '@/services/aiCompanion';
 import { DEFAULT_TRANSLATION } from '@/database/translations';
 import { flattenLessonForAI, getCurrentWeekLesson } from '@/database/sabbathSchool';
 import type { AnswerMode } from './aiSettings';
@@ -54,16 +61,17 @@ const RAW_LIST_RESULT_LIMIT = 10;
 // which also means these work even before the AI model has been downloaded. Only exact
 // (normalized) matches trigger this; "hi, what does the bible say about hope" still goes
 // through the real pipeline since there's an actual question attached.
-const GREETING_REPLY =
-  "Hi, I'm Hello C, your offline Bible study assistant. Ask me anything about the Bible, Ellen White's writings, commentary, or hymns already in the app, and I'll answer from what's here and show you exactly where it came from.";
-const FAREWELL_REPLY = 'Goodbye! Come back anytime you have a question.';
-const THANKS_REPLY = "You're welcome! Let me know if you have another question.";
+function greetingReply(name: string | null): string {
+  return companionGreeting(name);
+}
+const FAREWELL_REPLY = 'Take care — come back anytime. 🙏';
+const THANKS_REPLY = "You're so welcome. I'm here whenever you need me. 💛";
 // A question about the assistant itself isn't in the Bible/EGW/commentary content, so
 // without this it fell through to the real search+model pipeline, found no relevant
 // excerpts, and answered with some version of "the app's content doesn't cover that" —
 // a poor answer to one of the most basic things someone asks a new assistant.
 const IDENTITY_REPLY =
-  "I'm Hello C, an offline Bible study assistant built into this app. I answer questions using the Bible, Ellen White's writings, commentary, and hymns already stored on your device — no internet needed once the AI model is downloaded, and I'll always show you exactly which source an answer came from.";
+  "I'm Hello C — your Adventist study friend in this app. 😊 I walk with you through the Bible, Ellen White's writings, commentary, and hymns already on your device. I can also offer Scripture-based counsel (grief, worry, temptation, family) without leaving Seventh-day Adventist teaching. I'll always show you where an answer came from.";
 
 const GREETING_PHRASES = new Set([
   'hi', 'hey', 'hello', 'hiya', 'yo', 'howdy', 'greetings',
@@ -87,11 +95,11 @@ const IDENTITY_PHRASES = new Set([
 // compound instruction (answer AND remember to append a follow-up) tends to drop one or
 // the other, where a deterministic append always works.
 const FOLLOW_UP_PROMPTS = [
-  'Did that answer your question?',
+  'Does that meet you where you are, or should we sit with it a bit more?',
   'Want me to go deeper on any part of that?',
-  'Do you have a follow-up question?',
-  'Anything else you want to know?',
-  'Would you like me to explain further?',
+  'How does that land with you?',
+  'Anything else on your heart about this?',
+  'Would a verse to pray with help next?',
 ];
 
 function randomFollowUp(): string {
@@ -107,13 +115,23 @@ function normalize(text: string): string {
     .trim();
 }
 
-function quickReplyFor(question: string): string | null {
+function quickReplyFor(question: string, name: string | null): string | null {
   const normalized = normalize(question);
-  if (GREETING_PHRASES.has(normalized)) return GREETING_REPLY;
-  if (FAREWELL_PHRASES.has(normalized)) return FAREWELL_REPLY;
+  if (GREETING_PHRASES.has(normalized)) return greetingReply(name);
+  if (FAREWELL_PHRASES.has(normalized)) return name ? `Take care, ${name} — come back anytime. 🙏` : FAREWELL_REPLY;
   if (THANKS_PHRASES.has(normalized)) return THANKS_REPLY;
   if (IDENTITY_PHRASES.has(normalized)) return IDENTITY_REPLY;
   return null;
+}
+
+function isNameOnlyMessage(question: string, extracted: string): boolean {
+  const stripped = question
+    .replace(/^(hi|hey|hello)[,.\s]*/i, '')
+    .replace(/^(my name is|i(?:'?m| am)|call me|it'?s)\s+/i, '')
+    .replace(new RegExp(extracted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '')
+    .replace(/[.!,]/g, '')
+    .trim();
+  return stripped.length === 0;
 }
 
 // A plain "look up a verse" ask doesn't need the model either — it's not a question to
@@ -160,7 +178,7 @@ const SABBATH_DAY_RE =
   /\b(which|what)\s+day\s+(is|does|was)?\s*(the\s+)?sabbath\b|\bwhen\s+is\s+(the\s+)?sabbath\b|\bis\s+(the\s+)?sabbath\s+(on\s+)?saturday\b|\bis\s+saturday\s+(the\s+)?sabbath\b/;
 
 const SABBATH_DAY_REPLY =
-  'The Sabbath is Saturday — the seventh day of the week, kept from Friday sunset to Saturday sunset. God rested on the seventh day at Creation (Genesis 2:1-3), and the fourth commandment sets that day apart for rest and worship (Exodus 20:8-11).';
+  'The Sabbath is Saturday — the seventh day, from Friday sunset to Saturday sunset. 🌅 God rested on that day at Creation (Genesis 2:1-3), and the fourth commandment still sets it apart for rest and worship (Exodus 20:8-11). Want help thinking through how to keep it in your week?';
 
 const SABBATH_DAY_SOURCES: SearchChunk[] = [
   { source: 'belief', ref: '20', title: 'Fundamental Belief #20: The Sabbath', text: '' },
@@ -250,7 +268,14 @@ async function answerAboutWeeklyLesson(
       return;
     }
     try {
-      const rawText = await answerOnlineFromContext(instruction, [chunk], [], callbacks?.onToken, WEEKLY_LESSON_ONLINE_MAX_TOKENS);
+      const rawText = await answerOnlineFromContext(
+        instruction,
+        [chunk],
+        [],
+        callbacks?.onToken,
+        WEEKLY_LESSON_ONLINE_MAX_TOKENS,
+        await getCompanionName(db)
+      );
       const trimmed = rawText.trim();
       callbacks?.onSection?.(trimmed || "I'm not sure — I don't have a confident answer for that one.", [chunk]);
     } catch (error) {
@@ -268,14 +293,21 @@ async function answerAboutWeeklyLesson(
     callbacks?.onSection?.('Set up the AI model above first (download or import), then ask again.');
     return;
   }
-  await answerFromContext(modelInfo.path, instruction, [chunk], {
-    onToken: callbacks?.onToken,
-    onSection: (rawSectionText, isLast) => {
-      const trimmed = rawSectionText.trim();
-      const sectionText = trimmed || "I couldn't summarize that clearly from this week's lesson — try rephrasing.";
-      callbacks?.onSection?.(sectionText, isLast ? [chunk] : undefined);
+  await answerFromContext(
+    modelInfo.path,
+    instruction,
+    [chunk],
+    {
+      onToken: callbacks?.onToken,
+      onSection: (rawSectionText, isLast) => {
+        const trimmed = rawSectionText.trim();
+        const sectionText = trimmed || "I couldn't summarize that clearly from this week's lesson — try rephrasing.";
+        callbacks?.onSection?.(sectionText, isLast ? [chunk] : undefined);
+      },
     },
-  });
+    [],
+    await getCompanionName(db)
+  );
 }
 
 export type AssistantCallbacks = {
@@ -328,7 +360,18 @@ export function restoreConversationHistory(turns: ConversationTurn[]): void {
 // continuation loop) rather than one long wait for a single giant reply — the caller
 // treats each as a separate chat bubble.
 export async function askAssistant(question: string, db: SQLiteDatabase, callbacks?: AssistantCallbacks): Promise<void> {
-  const quickReply = quickReplyFor(question);
+  let companionName = await getCompanionName(db);
+  const extracted = extractCompanionName(question, !companionName);
+  if (extracted && extracted !== companionName) {
+    await setCompanionName(db, extracted);
+    companionName = extracted;
+    if (isNameOnlyMessage(question, extracted)) {
+      callbacks?.onSection?.(nameAck(extracted));
+      return;
+    }
+  }
+
+  const quickReply = quickReplyFor(question, companionName);
   if (quickReply) {
     callbacks?.onSection?.(quickReply);
     return;
@@ -392,7 +435,14 @@ export async function askAssistant(question: string, db: SQLiteDatabase, callbac
       return;
     }
     try {
-      const rawText = await answerOnlineFromContext(question, chunks, conversationHistory, callbacks?.onToken);
+      const rawText = await answerOnlineFromContext(
+        question,
+        chunks,
+        conversationHistory,
+        callbacks?.onToken,
+        undefined,
+        companionName
+      );
       const trimmed = rawText.trim();
       const sectionText = trimmed || "I'm not sure — I don't have a confident answer for that one.";
       const displayText = trimmed ? `${sectionText}\n\n${randomFollowUp()}` : sectionText;
@@ -443,7 +493,8 @@ export async function askAssistant(question: string, db: SQLiteDatabase, callbac
     },
     // Sliced to the offline model's own carefully-tuned budget (see n_ctx in llm.ts) —
     // conversationHistory itself is stored more generously for the online path above.
-    conversationHistory.slice(-MAX_OFFLINE_HISTORY_TURNS)
+    conversationHistory.slice(-MAX_OFFLINE_HISTORY_TURNS),
+    companionName
   );
 
   conversationHistory.push({ question, answer: rawSections.join(' ') });

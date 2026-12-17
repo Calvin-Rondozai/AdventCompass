@@ -19,6 +19,8 @@ import {
 } from '@/database/notes';
 import { HIGHLIGHT_HEX } from '@/database/highlights';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { MorphFab } from '@/components/ui/MorphFab';
+import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
 const VIEW_MODE_KEY = 'notes_view_mode';
@@ -61,7 +63,6 @@ export default function NotesListScreen() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [menuNote, setMenuNote] = useState<Note | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
-
   useEffect(() => {
     getKv(db, VIEW_MODE_KEY).then((v) => {
       if (v === 'grid' || v === 'list') setViewMode(v);
@@ -294,7 +295,7 @@ export default function NotesListScreen() {
       <SectionList
         sections={sections as { title: string; data: any[] }[]}
         keyExtractor={(item, index) => (Array.isArray(item) ? item.map((n) => n.id).join('-') || `row-${index}` : String(item.id))}
-        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: 0, paddingBottom: theme.spacing.xxl }}
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: 0, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
         stickySectionHeadersEnabled={false}
         ListEmptyComponent={
           <View style={{ alignItems: 'center', marginTop: theme.spacing.xxl, gap: theme.spacing.sm }}>
@@ -330,24 +331,7 @@ export default function NotesListScreen() {
         }
       />
 
-      <PressableScale
-        onPress={() => router.push({ pathname: '/notes/[id]', params: { id: 'new' } })}
-        style={{ position: 'absolute', right: theme.spacing.lg, bottom: theme.spacing.lg }}
-      >
-        <View
-          style={{
-            width: 56,
-            height: 56,
-            borderRadius: theme.radius.pill,
-            backgroundColor: theme.colors.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-            ...theme.shadow.floating,
-          }}
-        >
-          <Plus size={24} color={theme.colors.onPrimary} strokeWidth={2.4} />
-        </View>
-      </PressableScale>
+      <MorphFab onAction={() => router.push({ pathname: '/notes/[id]', params: { id: 'new' } })} />
 
       <Modal visible={!!menuNote} transparent animationType="fade" onRequestClose={() => setMenuNote(null)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={() => setMenuNote(null)}>

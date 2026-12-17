@@ -24,6 +24,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useDailyVerse } from '@/hooks/useDailyVerse';
 import { useHabits } from '@/hooks/useHabits';
 import { useSabbathGreeting } from '@/hooks/useSabbathGreeting';
+import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { formatLongDate, getTimeOfDay } from '@/utils/greeting';
 import { getChapterADay } from '@/database/chapterADay';
 import { getTodaysLesson, TodaysLesson } from '@/database/sabbathSchool';
@@ -72,7 +73,6 @@ export default function HomeDashboard() {
   const chapterOfDay = getChapterADay();
   const greeting = useSabbathGreeting();
   const weekDays = habits.week.bible_study.length === 7 ? habits.week.bible_study : [];
-
   // useFocusEffect (not a plain effect) so downloading a new quarterly from the Sabbath
   // School screen and returning to Home picks up today's lesson immediately, instead of
   // only on the next cold app start.
@@ -85,7 +85,7 @@ export default function HomeDashboard() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: theme.spacing.xxl }}
+        contentContainerStyle={{ paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
@@ -161,6 +161,19 @@ export default function HomeDashboard() {
               <Body style={{ color: theme.colors.textMuted }}>Loading today’s verse…</Body>
             )}
           </AnimatedCard>
+
+          <PressableScale onPress={() => router.push('/more/bible-scroll')} scaleTo={0.98}>
+            <AnimatedCard delay={90} style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Flame size={28} color={theme.colors.accent} strokeWidth={1.75} />
+              <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+                <Label style={{ color: theme.colors.accent }}>Bible Scroll</Label>
+                <Body style={{ fontFamily: theme.fontFamily.sansSemiBold, marginTop: 2 }}>
+                  Swipe verses, promises & EGW quotes
+                </Body>
+              </View>
+              <ChevronRight size={18} color={theme.colors.textFaint} />
+            </AnimatedCard>
+          </PressableScale>
 
           {/* Chapter-a-Day */}
           <PressableScale

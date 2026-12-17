@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { getHymn, HYMNALS } from '@/database/hymnal';
 import { getFavoriteHymns, HymnFavorite, toggleHymnFavorite } from '@/database/hymnFavorites';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { Body, Label } from '@/components/ui/Typography';
 
 // Shows each favorited hymn in whichever language it was favorited in — not always
@@ -17,7 +18,6 @@ export default function HymnFavoritesScreen() {
   const theme = useTheme();
   const db = useSQLiteContext();
   const [favorites, setFavorites] = useState<HymnFavorite[]>([]);
-
   useFocusEffect(
     useCallback(() => {
       getFavoriteHymns(db).then(setFavorites);
@@ -31,11 +31,11 @@ export default function HymnFavoritesScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
       <FlatList
         data={favorites}
         keyExtractor={(f) => String(f.number)}
-        contentContainerStyle={{ paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
+        contentContainerStyle={{ paddingHorizontal: theme.spacing.lg, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
         ListEmptyComponent={
           <Body style={{ color: theme.colors.textMuted, textAlign: 'center', marginTop: theme.spacing.xl }}>
             No favorite hymns yet — open a hymn and tap the heart to add one.

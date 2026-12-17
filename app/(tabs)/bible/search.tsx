@@ -8,7 +8,7 @@ import { ArrowRight, Search as SearchIcon, BookOpen, ChevronRight } from '@/comp
 import { useTheme } from '@/theme/ThemeProvider';
 import { searchVerses, Verse } from '@/database/bible';
 import { BIBLE_BOOKS, parseReference } from '@/database/bibleBooks';
-import { getLocalizedBookName } from '@/database/bookNames';
+import { bibleBookMatchesQuery, getLocalizedBookName } from '@/database/bookNames';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { AnimatedCard } from '@/components/ui/AnimatedCard';
@@ -25,8 +25,6 @@ function goToBook(book: string) {
   router.push({ pathname: '/bible/[book]', params: { book } });
 }
 
-const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-
 export default function BibleSearchScreen() {
   const theme = useTheme();
   const db = useSQLiteContext();
@@ -38,17 +36,13 @@ export default function BibleSearchScreen() {
   const reference = useMemo(() => parseReference(query, translation), [query, translation]);
 
   const matchingBooks = useMemo(() => {
-    const target = normalize(query);
-    if (!target) return [];
-    return BIBLE_BOOKS.filter((b) => {
-      if (normalize(b.name).includes(target)) return true;
-      return normalize(getLocalizedBookName(translation, b.name)).includes(target);
-    }).slice(0, 8);
+    if (!query.trim()) return [];
+    return BIBLE_BOOKS.filter((b) => bibleBookMatchesQuery(b.name, translation, query));
   }, [query, translation]);
 
   useEffect(() => {
     let cancelled = false;
-    if (query.trim().length < 3) {
+    if (query.trim().length < 2) {
       setResults([]);
       return;
     }
@@ -151,13 +145,17 @@ export default function BibleSearchScreen() {
               </View>
             )}
 
-            {query.trim().length >= 3 && <Label style={{ marginBottom: theme.spacing.sm }}>Verses</Label>}
+            {query.trim().length >= 2 && <Label style={{ marginBottom: theme.spacing.sm }}>Verses</Label>}
           </>
         }
         ListEmptyComponent={
-          query.trim().length >= 3 && !searching ? (
+          query.trim().length >= 2 && !searching && matchingBooks.length === 0 && !reference ? (
             <Body style={{ color: theme.colors.textMuted, textAlign: 'center', marginTop: theme.spacing.sm }}>
-              No verses found.
+              No books or verses found.
+            </Body>
+          ) : query.trim().length >= 2 && !searching && results.length === 0 ? (
+            <Body style={{ color: theme.colors.textMuted, textAlign: 'center', marginTop: theme.spacing.sm }}>
+              No matching verses.
             </Body>
           ) : null
         }

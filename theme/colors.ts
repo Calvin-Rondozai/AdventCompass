@@ -1,17 +1,18 @@
 type GradientTriple = [string, string, string];
 type GradientPair = [string, string];
 
-// Brand palette: primary #2563EB, secondary #60A5FA, accent (gold) #D4AF37, light bg
-// #F8FAFC, dark bg #0B1120. Secondary stands in as the dark-mode primary (lighter blue
-// reads better on a near-black background — the light/dark pair is the same brand blue,
-// same convention as Tailwind's blue-600/blue-400).
+// Brand palette: primary #2563EB, secondary #60A5FA, accent (gold) #D4AF37.
+// Light neutrals follow iOS grouped style (systemGroupedBackground / separators /
+// label hierarchy). Dark bg #0B1120. Secondary stands in as the dark-mode primary
+// (lighter blue reads better on a near-black background — the light/dark pair is
+// the same brand blue, same convention as Tailwind's blue-600/blue-400).
 export const lightColors = {
-  background: '#F8FAFC',
-  backgroundAlt: '#EEF2F7',
+  background: '#F2F2F7',
+  backgroundAlt: '#FFFFFF',
   surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
-  surfaceMuted: '#EEF2F7',
-  border: '#DCE3EC',
+  surfaceMuted: '#E5E5EA',
+  border: '#C6C6C8',
 
   primary: '#2563EB',
   primarySoft: '#DBEAFE',
@@ -21,9 +22,9 @@ export const lightColors = {
   accentSoft: '#F8EFD1',
   onAccent: '#2A2205',
 
-  text: '#0B1120',
-  textMuted: '#4B5563',
-  textFaint: '#94A3B8',
+  text: '#1C1C1E',
+  textMuted: '#8E8E93',
+  textFaint: '#AEAEB2',
 
   success: '#1E8A5B',
   successSoft: '#DFF4EA',
@@ -49,9 +50,9 @@ export const darkColors: typeof lightColors = {
   accentSoft: '#2A2205',
   onAccent: '#FFF6DC',
 
-  text: '#F1F5F9',
-  textMuted: '#94A3B8',
-  textFaint: '#64748B',
+  text: '#FFFFFF',
+  textMuted: '#8E8E93',
+  textFaint: '#636366',
 
   success: '#4ADE94',
   successSoft: '#173829',

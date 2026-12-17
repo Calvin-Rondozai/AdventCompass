@@ -6,8 +6,13 @@ export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 // Shared swatch hex values for every paragraph/verse-style highlighter in the app (Bible,
 // EGW books, Sabbath School lessons) — one place to keep them visually consistent.
 export const HIGHLIGHT_HEX: Record<'light' | 'dark', Record<HighlightColor, string>> = {
-  light: { yellow: '#FEF3C7', green: '#D1FAE5', blue: '#DBEAFE', pink: '#FCE7F3' },
-  dark: { yellow: '#4A3B12', green: '#0F3D2E', blue: '#0F2A4A', pink: '#3D1530' },
+  light: { yellow: '#FDE047', green: '#86EFAC', blue: '#93C5FD', pink: '#F9A8D4' },
+  dark: { yellow: '#CA8A04', green: '#16A34A', blue: '#2563EB', pink: '#DB2777' },
+};
+
+export const HIGHLIGHT_SWATCH: Record<'light' | 'dark', Record<HighlightColor, string>> = {
+  light: { yellow: '#EAB308', green: '#22C55E', blue: '#3B82F6', pink: '#EC4899' },
+  dark: { yellow: '#FACC15', green: '#4ADE80', blue: '#60A5FA', pink: '#F472B6' },
 };
 
 export type Highlight = { id: number; book: string; chapter: number; verse: number; color: HighlightColor; created_date: string };

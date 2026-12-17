@@ -82,26 +82,6 @@ export default function ReadingPlansScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
       <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}>
-        <PressableScale onPress={() => router.push('/more/reading-plans/new')} scaleTo={0.98}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: theme.spacing.xs,
-              backgroundColor: theme.colors.primarySoft,
-              borderRadius: theme.radius.md,
-              padding: theme.spacing.sm + 2,
-              marginBottom: theme.spacing.md,
-            }}
-          >
-            <Plus size={18} color={theme.colors.primary} />
-            <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold }}>
-              Create Your Own Plan
-            </Body>
-          </View>
-        </PressableScale>
-
         <Label style={{ marginBottom: theme.spacing.xs }}>Daily Verse Source</Label>
         <PressableScale onPress={() => selectAsVerseSource(null)} scaleTo={0.99}>
           <View
@@ -134,6 +114,26 @@ export default function ReadingPlansScreen() {
           Suggested Plans
         </Label>
         {READING_PLANS.map(renderPlan)}
+
+        <PressableScale onPress={() => router.push('/more/reading-plans/new')} scaleTo={0.98}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: theme.spacing.xs,
+              backgroundColor: theme.colors.primarySoft,
+              borderRadius: theme.radius.md,
+              padding: theme.spacing.sm + 2,
+              marginTop: theme.spacing.lg,
+            }}
+          >
+            <Plus size={18} color={theme.colors.primary} />
+            <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold }}>
+              Create Your Own Plan
+            </Body>
+          </View>
+        </PressableScale>
       </ScrollView>
     </SafeAreaView>
   );

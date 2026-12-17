@@ -12,6 +12,7 @@ import { setKv } from '@/database/kv';
 import { HymnNumberJump } from '@/components/bible/HymnNumberJump';
 import { HymnalLanguageSheet, HymnalLanguageSheetHandle } from '@/components/hymnal/HymnalLanguageSheet';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { Body } from '@/components/ui/Typography';
 
 export default function HymnalListScreen() {
@@ -65,9 +66,10 @@ export default function HymnalListScreen() {
 
   useLayoutEffect(() => {
     navigation.setOptions({
+      headerTitleAlign: 'left',
       headerTitle: () => (
-        <View>
-          <Text style={{ color: theme.colors.text, fontFamily: theme.fontFamily.sansBold, fontSize: theme.fontSize.lg }}>
+        <View style={{ alignItems: 'flex-start' }}>
+          <Text style={{ color: theme.colors.text, fontFamily: theme.fontFamily.serifBold, fontSize: theme.fontSize.lg }}>
             {info?.label ?? 'Hymnal'}
           </Text>
           <View style={{ width: 40, height: 3, borderRadius: 2, backgroundColor: theme.colors.accent, marginTop: 4 }} />
@@ -98,7 +100,7 @@ export default function HymnalListScreen() {
   }, [navigation, theme, showSearch, info]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
       {showSearch && (
         <View style={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.sm }}>
           <View
@@ -133,7 +135,7 @@ export default function HymnalListScreen() {
       <FlatList
         data={filtered}
         keyExtractor={(h) => String(h.number)}
-        contentContainerStyle={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.xxl }}
+        contentContainerStyle={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
         renderItem={({ item, index }) => {
           const isFavorite = favorites.has(item.number);
           return (

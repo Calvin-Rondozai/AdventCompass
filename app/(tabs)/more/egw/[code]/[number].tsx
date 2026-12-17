@@ -11,7 +11,6 @@ import { getEgwHighlightsForChapter, toggleEgwHighlightColor } from '@/database/
 import { HIGHLIGHT_COLORS, HIGHLIGHT_HEX, HighlightColor } from '@/database/highlights';
 import { addWordHighlight, getWordHighlights, removeWordHighlight, WordHighlight } from '@/database/wordHighlights';
 import { useReadAloud } from '@/hooks/useReadAloud';
-import { prefetchVoices } from '@/services/speechEngine';
 import { splitForSpeech, speechTextForEgwParagraph } from '@/utils/speechText';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -21,21 +20,8 @@ import { HighlightableText } from '@/components/reader/HighlightableText';
 import { HighlightActionBar } from '@/components/reader/HighlightActionBar';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
-// Page markers like "[123]" are kept in the scraped text so the reader can show the
-// original book's pagination — split them out at render time into small "[Page N]"
-// badges instead of leaving raw brackets sitting in the middle of a sentence.
-function renderPageMarkers(text: string, mutedColor: string) {
-  const parts = text.split(/(\[\d+\])/g);
-  return parts.map((part, i) => {
-    const m = part.match(/^\[(\d+)\]$/);
-    if (!m) return part;
-    return (
-      <Body key={i} style={{ fontSize: 11, fontWeight: '600', color: mutedColor }}>
-        {' '}
-        [Page {m[1]}]{' '}
-      </Body>
-    );
-  });
+function stripPageMarkers(text: string) {
+  return text.replace(/\[\d+\]/g, '').replace(/[ \t]{2,}/g, ' ');
 }
 
 // Compilation books (Testimonies, Child Guidance, etc.) lead many paragraphs with a
@@ -51,14 +37,15 @@ const SUBTITLE_RE = /^([A-Z][A-Za-z0-9,'".:;() ]{2,80}?)--(.+)$/s;
 // stays flush, matching how printed books never indent the opening paragraph either.
 const PARAGRAPH_INDENT = '      ';
 
-function renderParagraph(text: string, mutedColor: string, boldFont: string) {
-  const m = text.match(SUBTITLE_RE);
-  if (!m) return renderPageMarkers(text, mutedColor);
+function renderParagraph(text: string, boldFont: string) {
+  const cleaned = stripPageMarkers(text);
+  const m = cleaned.match(SUBTITLE_RE);
+  if (!m) return cleaned;
   return [
     <Body key="sub" style={{ fontFamily: boldFont }}>
       {m[1]}--
     </Body>,
-    ...renderPageMarkers(m[2], mutedColor),
+    m[2],
   ];
 }
 
@@ -93,7 +80,10 @@ export default function EgwChapterReaderScreen() {
   const chapter = book?.chapters.find((c) => c.number === chapterNumber);
   const prevChapter = book?.chapters.find((c) => c.number === chapterNumber - 1);
   const nextChapter = book?.chapters.find((c) => c.number === chapterNumber + 1);
-  const paragraphs = useMemo(() => chapter?.content.split('\n\n') ?? [], [chapter]);
+  const paragraphs = useMemo(
+    () => (chapter?.content.split('\n\n') ?? []).map((p) => stripPageMarkers(p).trim()).filter(Boolean),
+    [chapter]
+  );
   const swatchHex = HIGHLIGHT_HEX[theme.scheme];
 
   const [highlights, setHighlights] = useState<Map<number, HighlightColor>>(new Map());
@@ -199,14 +189,6 @@ export default function EgwChapterReaderScreen() {
     });
   }, [readAloud.stop]);
 
-  // Prefetched on mount rather than only when the bar opens — see the equivalent note
-  // in the Bible reader — so the native voice enumeration (1–3+ seconds on Android) has
-  // the whole time this chapter is open to finish before Read Aloud's settings sheet
-  // is ever actually reached.
-  useEffect(() => {
-    prefetchVoices().catch(() => {});
-  }, []);
-
   const handleReadAloudPlayPause = useCallback(() => {
     if (readAloud.state === 'speaking') readAloud.pause();
     else if (readAloud.state === 'paused') readAloud.resume();
@@ -235,7 +217,7 @@ export default function EgwChapterReaderScreen() {
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: book?.title ?? '',
+      title: chapter ? `${chapter.number}. ${chapter.title}` : '',
       headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <PressableScale onPress={toggleWordHighlightMode} style={{ padding: theme.spacing.xs }}>
@@ -247,7 +229,7 @@ export default function EgwChapterReaderScreen() {
         </View>
       ),
     });
-  }, [navigation, book, theme, readAloudOpen, toggleReadAloudOpen, wordHighlightMode, toggleWordHighlightMode]);
+  }, [navigation, chapter, theme, readAloudOpen, toggleReadAloudOpen, wordHighlightMode, toggleWordHighlightMode]);
 
   const toggleSelected = useCallback((i: number) => {
     setSelected((prev) => {
@@ -399,7 +381,7 @@ export default function EgwChapterReaderScreen() {
                     }}
                   >
                     {showIndent ? PARAGRAPH_INDENT : ''}
-                    {renderParagraph(para, theme.colors.textFaint, theme.fontFamily.serifBold)}
+                    {renderParagraph(para, theme.fontFamily.serifBold)}
                   </Body>
                 </View>
               </PressableScale>
@@ -512,8 +494,6 @@ export default function EgwChapterReaderScreen() {
         visible={voiceSettingsOpen}
         rate={readAloud.rate}
         onSelectRate={readAloud.setRate}
-        voice={readAloud.voice}
-        onSelectVoice={readAloud.setVoice}
         onClose={() => setVoiceSettingsOpen(false)}
       />
     </SafeAreaView>
