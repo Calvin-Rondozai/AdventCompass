@@ -401,3 +401,27 @@ export async function searchContent(db: SQLiteDatabase, question: string, limit 
   }
   return runSearch(db, looseMatch, limit);
 }
+
+const DISPLAY_SOURCE_LIMIT = 3;
+
+export function citeableSources(chunks: SearchChunk[], question: string, max = DISPLAY_SOURCE_LIMIT): SearchChunk[] {
+  const terms = [...new Set(questionTerms(question))].filter((t) => t.length >= 4);
+  const seen = new Set<string>();
+  const ranked: { chunk: SearchChunk; ratio: number; titleHits: number }[] = [];
+
+  for (const chunk of chunks) {
+    if (!resolveSourceLink(chunk)) continue;
+    const key = `${chunk.source}|${chunk.ref}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const hay = `${chunk.title} ${chunk.text}`.toLowerCase();
+    const hits = terms.filter((t) => hay.includes(t)).length;
+    const titleHits = terms.filter((t) => chunk.title.toLowerCase().includes(t)).length;
+    const ratio = terms.length ? hits / terms.length : 1;
+    if (terms.length && ratio < 0.9 && titleHits === 0) continue;
+    ranked.push({ chunk, ratio, titleHits });
+  }
+
+  ranked.sort((a, b) => b.titleHits - a.titleHits || b.ratio - a.ratio);
+  return ranked.slice(0, max).map((r) => r.chunk);
+}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { router } from 'expo-router';
@@ -10,7 +10,7 @@ import { getVerseRange, Verse } from '@/database/bible';
 import { getLocalizedBookName } from '@/database/bookNames';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { TranslationSheet } from '@/components/bible/TranslationSheet';
+import { SheetAnchor, TranslationSheet } from '@/components/bible/TranslationSheet';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
 export type VerseRef = { book: string; chapter: number; verse: number; verseEnd?: number } | null;
@@ -30,6 +30,8 @@ export function VersePopup({ reference, onClose }: { reference: VerseRef; onClos
   const { translation, setTranslation } = useBibleTranslation();
   const [verses, setVerses] = useState<Verse[]>([]);
   const [showVersionSheet, setShowVersionSheet] = useState(false);
+  const [versionAnchor, setVersionAnchor] = useState<SheetAnchor | null>(null);
+  const versionBtnRef = useRef<View>(null);
 
   useEffect(() => {
     if (!reference) {
@@ -84,12 +86,22 @@ export function VersePopup({ reference, onClose }: { reference: VerseRef; onClos
               {getLocalizedBookName(translation, reference.book)} {reference.chapter}:{reference.verse}
               {reference.verseEnd ? `-${reference.verseEnd}` : ''}
             </Label>
-            <PressableScale onPress={() => setShowVersionSheet(true)} scaleTo={0.95}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                <Label style={{ color: theme.colors.textMuted }}>{translation}</Label>
-                <ChevronDown size={12} color={theme.colors.textMuted} />
-              </View>
-            </PressableScale>
+            <View ref={versionBtnRef} collapsable={false}>
+              <PressableScale
+                onPress={() => {
+                  versionBtnRef.current?.measureInWindow((x, y, width, height) => {
+                    setVersionAnchor({ x, y, width, height });
+                    setShowVersionSheet(true);
+                  });
+                }}
+                scaleTo={0.95}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                  <Label style={{ color: theme.colors.textMuted }}>{translation}</Label>
+                  <ChevronDown size={12} color={theme.colors.textMuted} />
+                </View>
+              </PressableScale>
+            </View>
           </View>
           {verses.length > 0 ? (
             // flexShrink (not a fixed maxHeight) so this only shrinks as far as it actually
@@ -144,6 +156,7 @@ export function VersePopup({ reference, onClose }: { reference: VerseRef; onClos
         selected={translation}
         onSelect={setTranslation}
         onClose={() => setShowVersionSheet(false)}
+        anchor={versionAnchor}
       />
     </Animated.View>
   );

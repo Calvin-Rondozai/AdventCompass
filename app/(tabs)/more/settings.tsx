@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Bell, ChevronRight, FileText, HeartPulse, Moon, Monitor, ShieldCheck, Sun } from '@/components/ui/Icon';
+import { BarChart2, Bell, ChevronRight, FileText, HeartPulse, Moon, Monitor, ShieldCheck, Sun } from '@/components/ui/Icon';
 
 import { FontSizePreference, ThemePreference, useTheme } from '@/theme/ThemeProvider';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -170,6 +170,17 @@ export default function SettingsScreen() {
             <HeartPulse size={22} color={theme.colors.primary} strokeWidth={1.75} />
             <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
               <Body>Health & Wellness</Body>
+            </View>
+            <ChevronRight size={16} color={theme.colors.textFaint} />
+          </GroupRow>
+        </Group>
+
+        <Label style={{ marginLeft: 16, marginBottom: 8, marginTop: 22 }}>Report</Label>
+        <Group>
+          <GroupRow last onPress={() => router.push('/more/report')}>
+            <BarChart2 size={22} color={theme.colors.primary} strokeWidth={1.75} />
+            <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+              <Body>Progress Report</Body>
             </View>
             <ChevronRight size={16} color={theme.colors.textFaint} />
           </GroupRow>

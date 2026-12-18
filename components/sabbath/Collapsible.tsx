@@ -23,11 +23,13 @@ export function Collapsible({ title, children }: { title: string; children: Reac
     >
       <PressableScale onPress={() => setOpen((v) => !v)} scaleTo={0.99}>
         <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.sm + 2 }}>
-          <Body style={{ flex: 1, fontFamily: theme.fontFamily.sansSemiBold, fontSize: theme.fontSize.sm }}>{title}</Body>
+          <Body style={{ flex: 1, fontFamily: theme.fontFamily.sansSemiBold, fontSize: theme.fontSize.sm, textAlign: 'justify' }}>
+            {title}
+          </Body>
           {open ? (
-            <ChevronDown size={16} color={theme.colors.textMuted} />
+            <ChevronDown size={16} color={theme.colors.primary} />
           ) : (
-            <ChevronRight size={16} color={theme.colors.textMuted} />
+            <ChevronRight size={16} color={theme.colors.primary} />
           )}
         </View>
       </PressableScale>

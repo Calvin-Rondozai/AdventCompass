@@ -11,6 +11,7 @@ import { IosHeaderBack } from '@/components/navigation/IosHeaderBack';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { getChapterVerses, Verse } from '@/database/bible';
+import { recordBookOpen } from '@/database/usage';
 import { getAdjacentChapter } from '@/database/bibleBooks';
 import { getBookmarksForChapter, toggleBookmark } from '@/database/bookmarks';
 import { getHighlightsForChapter, toggleHighlightColor, HIGHLIGHT_COLORS, HIGHLIGHT_HEX, HIGHLIGHT_SWATCH, HighlightColor } from '@/database/highlights';
@@ -27,7 +28,7 @@ import { useAudioPlayerContext } from '@/contexts/AudioPlayerProvider';
 import { PLAY_STORE_URL } from '@/constants/legal';
 import { IconTip } from '@/components/ui/IconTip';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { TranslationSheet } from '@/components/bible/TranslationSheet';
+import { SheetAnchor, TranslationSheet } from '@/components/bible/TranslationSheet';
 import { ReadAloudBar } from '@/components/reader/ReadAloudBar';
 import { VoiceSettingsSheet } from '@/components/reader/VoiceSettingsSheet';
 import { showAlert } from '@/components/ui/AppAlert';
@@ -63,9 +64,31 @@ export default function ChapterReaderScreen() {
   const [selectedVerses, setSelectedVerses] = useState<Set<number>>(new Set());
   const [showColorRow, setShowColorRow] = useState(false);
   const [showVersionSheet, setShowVersionSheet] = useState(false);
+  const [versionAnchor, setVersionAnchor] = useState<SheetAnchor | null>(null);
+  const versionBtnRef = useRef<View>(null);
   const [compareTranslation, setCompareTranslation] = useState<string | null>(null);
   const [compareVerses, setCompareVerses] = useState<Map<number, string>>(new Map());
   const [showCompareSheet, setShowCompareSheet] = useState(false);
+  const [compareAnchor, setCompareAnchor] = useState<SheetAnchor | null>(null);
+  const compareBtnRef = useRef<View>(null);
+
+  const openVersionSheet = useCallback(() => {
+    versionBtnRef.current?.measureInWindow((x, y, width, height) => {
+      setVersionAnchor({ x, y, width, height });
+      setShowVersionSheet(true);
+    });
+  }, []);
+
+  const openCompareSheet = useCallback(() => {
+    if (compareTranslation) {
+      setCompareTranslation(null);
+      return;
+    }
+    compareBtnRef.current?.measureInWindow((x, y, width, height) => {
+      setCompareAnchor({ x, y, width, height });
+      setShowCompareSheet(true);
+    });
+  }, [compareTranslation]);
   const [crossRefVerse, setCrossRefVerse] = useState<number | null>(null);
   const [commentaryVerses, setCommentaryVerses] = useState<Set<number>>(new Set());
   const [readAloudOpen, setReadAloudOpen] = useState(false);
@@ -147,7 +170,8 @@ export default function ChapterReaderScreen() {
               </Body>
             </View>
           </PressableScale>
-          <PressableScale onPress={() => setShowVersionSheet(true)} scaleTo={0.97}>
+          <View ref={versionBtnRef} collapsable={false}>
+          <PressableScale onPress={openVersionSheet} scaleTo={0.97}>
             <View
               style={{
                 flexDirection: 'row',
@@ -172,6 +196,7 @@ export default function ChapterReaderScreen() {
               <ChevronDown size={14} color={theme.colors.primary} />
             </View>
           </PressableScale>
+          </View>
         </View>
       ),
       // When this screen is reached via a deep link from another tab (Devotions, a
@@ -184,17 +209,19 @@ export default function ChapterReaderScreen() {
           <IconTip label="Read aloud" onPress={toggleReadAloudOpen} style={{ padding: theme.spacing.xs }}>
             <Volume2 size={18} color={readAloudOpen ? theme.colors.primary : theme.colors.text} />
           </IconTip>
+          <View ref={compareBtnRef} collapsable={false}>
           <IconTip
             label={compareTranslation ? 'Exit compare' : 'Compare versions'}
-            onPress={() => (compareTranslation ? setCompareTranslation(null) : setShowCompareSheet(true))}
+            onPress={openCompareSheet}
             style={{ padding: theme.spacing.xs }}
           >
             <Columns size={18} color={compareTranslation ? theme.colors.primary : theme.colors.text} />
           </IconTip>
+          </View>
         </View>
       ),
     });
-  }, [navigation, book, chapter, translation, theme, compareTranslation, goBack, readAloudOpen, toggleReadAloudOpen, openChapterPicker]);
+  }, [navigation, book, chapter, translation, theme, compareTranslation, goBack, readAloudOpen, toggleReadAloudOpen, openChapterPicker, openVersionSheet, openCompareSheet]);
 
   // Restore the tab bar whenever this screen loses focus or unmounts, so it doesn't
   // stay hidden after navigating away mid-scroll.
@@ -363,6 +390,7 @@ export default function ChapterReaderScreen() {
   useFocusEffect(
     useCallback(() => {
       getVersesWithNotes(db, book, chapter).then(setVersesWithNotes);
+      recordBookOpen(db, book, chapter).catch(() => {});
     }, [db, book, chapter])
   );
 
@@ -734,12 +762,14 @@ export default function ChapterReaderScreen() {
         selected={translation}
         onSelect={setTranslation}
         onClose={() => setShowVersionSheet(false)}
+        anchor={versionAnchor}
       />
       <TranslationSheet
         visible={showCompareSheet}
         selected={compareTranslation ?? translation}
         onSelect={setCompareTranslation}
         onClose={() => setShowCompareSheet(false)}
+        anchor={compareAnchor}
       />
       <VoiceSettingsSheet
         visible={voiceSettingsOpen}

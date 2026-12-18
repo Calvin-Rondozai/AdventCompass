@@ -31,6 +31,7 @@ import { getTodaysLesson, TodaysLesson } from '@/database/sabbathSchool';
 import { getLocalizedBookName } from '@/database/bookNames';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
 import { AnimatedCard } from '@/components/ui/AnimatedCard';
+import { IconTip } from '@/components/ui/IconTip';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { WaterBottle } from '@/components/ui/WaterBottle';
 import { DashboardHeroArt } from '@/components/ui/DashboardHeroArt';
@@ -90,10 +91,10 @@ export default function HomeDashboard() {
       >
         <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.spacing.lg }}>
-            <PressableScale onPress={() => router.push('/more')}>
+            <IconTip label="More" onPress={() => router.push('/more')}>
               <Menu size={22} color={theme.colors.text} strokeWidth={1.75} />
-            </PressableScale>
-            <PressableScale onPress={() => router.push('/more/notifications')}>
+            </IconTip>
+            <IconTip label="Reminders" onPress={() => router.push('/more/notifications')}>
               <View>
                 <Bell size={22} color={theme.colors.text} strokeWidth={1.75} />
                 <View
@@ -110,13 +111,17 @@ export default function HomeDashboard() {
                   }}
                 />
               </View>
-            </PressableScale>
+            </IconTip>
           </View>
           <MotiView
             from={{ opacity: 0, translateY: -12 }}
             animate={{ opacity: 1, translateY: 0 }}
             transition={{ type: 'timing', duration: theme.motion.base }}
-            style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+            }}
           >
             <View style={{ flex: 1, marginRight: theme.spacing.sm }}>
               <Heading style={{ fontSize: theme.fontSize.xxl }}>{greeting}</Heading>
@@ -129,8 +134,7 @@ export default function HomeDashboard() {
         </View>
 
         <View style={{ paddingHorizontal: theme.spacing.lg, marginTop: theme.spacing.sm, gap: theme.spacing.md }}>
-          {/* Daily verse — pulled up to overlap the hero art slightly, like the reference */}
-          <AnimatedCard delay={80} style={{ marginTop: -theme.spacing.md }}>
+          <AnimatedCard delay={80}>
             <Text
               style={{
                 fontFamily: theme.fontFamily.serifSemiBold,

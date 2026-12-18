@@ -4,7 +4,7 @@ import { getActiveModelInfo } from './aiModel';
 import { answerFromContext, ConversationTurn } from './llm';
 import { getAnswerMode } from './aiSettings';
 import { answerOnlineFromContext, describeGroqError, GROQ_AVAILABLE } from './groqAssistant';
-import { ensureSearchIndexBuilt, searchContent, SearchChunk } from '@/database/searchIndex';
+import { citeableSources, ensureSearchIndexBuilt, searchContent, SearchChunk } from '@/database/searchIndex';
 import { getVerseRange } from '@/database/bible';
 import { findScriptureRefs } from '@/database/scriptureRefs';
 import { getKv } from '@/database/kv';
@@ -421,7 +421,7 @@ export async function askAssistant(question: string, db: SQLiteDatabase, callbac
       return;
     }
     const text = `${formatRawChunks(rawChunks)}\n\nWant me to explain any of these?`;
-    callbacks?.onSection?.(text, rawChunks);
+    callbacks?.onSection?.(text, citeableSources(rawChunks, searchQuery));
     conversationHistory.push({ question, answer: text });
     if (conversationHistory.length > MAX_STORED_HISTORY_TURNS) conversationHistory.shift();
     return;
@@ -446,7 +446,7 @@ export async function askAssistant(question: string, db: SQLiteDatabase, callbac
       const trimmed = rawText.trim();
       const sectionText = trimmed || "I'm not sure — I don't have a confident answer for that one.";
       const displayText = trimmed ? `${sectionText}\n\n${randomFollowUp()}` : sectionText;
-      callbacks?.onSection?.(displayText, chunks.length ? chunks : undefined);
+      callbacks?.onSection?.(displayText, chunks.length ? citeableSources(chunks, searchQuery) : undefined);
       conversationHistory.push({ question, answer: sectionText });
       if (conversationHistory.length > MAX_STORED_HISTORY_TURNS) conversationHistory.shift();
     } catch (error) {
@@ -488,7 +488,7 @@ export async function askAssistant(question: string, db: SQLiteDatabase, callbac
         // randomized closing question on the next turn. Skipped on the fallback text
         // above, which already ends with its own prompt to rephrase.
         const displayText = isLast && !isFallback ? `${sectionText}\n\n${randomFollowUp()}` : sectionText;
-        callbacks?.onSection?.(displayText, isLast && chunks.length ? chunks : undefined);
+        callbacks?.onSection?.(displayText, isLast && chunks.length ? citeableSources(chunks, searchQuery) : undefined);
       },
     },
     // Sliced to the offline model's own carefully-tuned budget (see n_ctx in llm.ts) —

@@ -45,6 +45,7 @@ export const NotebookPen = makeFA5Icon('sticky-note');
 export const Notes = makeIcon('document-text', 'document-text-outline');
 
 export const Archive = makeIcon('archive');
+export const BarChart2 = makeIcon('stats-chart');
 export const ArrowLeft = makeIcon('chevron-back');
 export const ArrowRight = makeIcon('arrow-forward');
 export const ArrowUp = makeIcon('arrow-up');
@@ -119,6 +120,7 @@ export const Search = makeIcon('search');
 export const ShieldCheck = makeIcon('shield-checkmark', 'shield-checkmark-outline');
 export const Settings = makeIcon('settings');
 export const ShareIcon = makeIcon('share-social');
+export const SendIcon = makeIcon('paper-plane');
 export const SkipBack = makeIcon('play-skip-back');
 export const SkipForward = makeIcon('play-skip-forward');
 export const Sparkles = makeIcon('sparkles');

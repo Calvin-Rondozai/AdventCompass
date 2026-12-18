@@ -5,7 +5,8 @@ import { router, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { File } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
-import { Sparkles, ArrowUp, Check, Copy, Link2, Settings } from '@/components/ui/Icon';
+import { Sparkles, Check, Copy, Link2, SendIcon, Settings } from '@/components/ui/Icon';
+import { IconTip } from '@/components/ui/IconTip';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import {
@@ -215,7 +216,7 @@ function SourceChips({ sources }: { sources: SearchChunk[] }) {
   const theme = useTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs, marginTop: theme.spacing.xs, marginLeft: 32 }}>
-      {sources.map((s, i) => {
+      {sources.slice(0, 3).map((s, i) => {
         const link = resolveSourceLink(s);
         if (!link) return null;
         return (
@@ -417,9 +418,9 @@ export default function AIAssistantScreen() {
         </View>
       ),
       headerRight: () => (
-        <PressableScale onPress={() => setSettingsVisible(true)} style={{ padding: theme.spacing.xs }}>
+        <IconTip label="Settings" onPress={() => setSettingsVisible(true)} style={{ padding: theme.spacing.xs }}>
           <Settings size={20} color={theme.colors.text} strokeWidth={1.75} />
-        </PressableScale>
+        </IconTip>
       ),
     });
   }, [navigation, theme]);
@@ -710,7 +711,7 @@ export default function AIAssistantScreen() {
               fontSize: theme.fontSize.base,
             }}
           />
-          <PressableScale onPress={handleSend} disabled={!input.trim() || sending} scaleTo={0.9}>
+          <IconTip label="Send" onPress={handleSend} style={{ opacity: !input.trim() || sending ? 0.5 : 1 }}>
             <View
               style={{
                 width: 44,
@@ -719,12 +720,11 @@ export default function AIAssistantScreen() {
                 backgroundColor: theme.colors.primary,
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: !input.trim() || sending ? 0.5 : 1,
               }}
             >
-              <ArrowUp size={18} color={theme.colors.onPrimary} strokeWidth={2.25} />
+              <SendIcon size={18} color={theme.colors.onPrimary} />
             </View>
-          </PressableScale>
+          </IconTip>
         </View>
       </View>
 

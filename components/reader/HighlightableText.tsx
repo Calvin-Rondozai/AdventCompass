@@ -10,8 +10,9 @@ import type { VerseRef } from '@/components/bible/VersePopup';
 
 export type HighlightRange = { startWord: number; endWord: number; color: HighlightColor };
 type WordRect = { x: number; y: number; width: number; height: number };
+type Band = { key: string; x: number; y: number; width: number; height: number; color: string };
 
-function tokenizeWords(text: string): { word: string; start: number; end: number }[] {
+export function tokenizeWords(text: string): { word: string; start: number; end: number }[] {
   const tokens: { word: string; start: number; end: number }[] = [];
   const re = /\S+/g;
   let m: RegExpExecArray | null;
@@ -19,38 +20,58 @@ function tokenizeWords(text: string): { word: string; start: number; end: number
   return tokens;
 }
 
+export function sliceByWordRange(text: string, startWord: number, endWord: number): string {
+  const words = tokenizeWords(text);
+  if (!words.length) return '';
+  const start = words[Math.max(0, startWord)]?.start ?? 0;
+  const end = words[Math.min(words.length - 1, endWord)]?.end ?? text.length;
+  return text.slice(start, end);
+}
+
+function bandsForRange(
+  layouts: Map<number, WordRect>,
+  start: number,
+  end: number,
+  color: string,
+  keyPrefix: string
+): Band[] {
+  const rects: { idx: number; rect: WordRect }[] = [];
+  for (let i = start; i <= end; i++) {
+    const rect = layouts.get(i);
+    if (rect) rects.push({ idx: i, rect });
+  }
+  if (rects.length === 0) return [];
+
+  const lines: WordRect[][] = [];
+  for (const { rect } of rects) {
+    const line = lines.find((group) => Math.abs(group[0].y - rect.y) < 4);
+    if (line) line.push(rect);
+    else lines.push([rect]);
+  }
+
+  return lines.map((group, li) => {
+    const x = Math.min(...group.map((r) => r.x));
+    const right = Math.max(...group.map((r) => r.x + r.width));
+    const y = Math.min(...group.map((r) => r.y));
+    const height = Math.max(...group.map((r) => r.height));
+    return { key: `${keyPrefix}-${li}`, x, y, width: Math.max(0, right - x), height, color };
+  });
+}
+
 type Props = {
   text: string;
   blockIndex: number;
   highlights: HighlightRange[];
-  // This block's finalized-but-unresolved selection, awaiting a color/remove choice —
-  // owned by the parent screen (only one block can have a pending selection at a time,
-  // shown via one shared bottom bar), not by this component.
   pendingRange: { start: number; end: number } | null;
   pendingColor: string;
   linkColor: string;
   textStyle?: TextStyle;
   onPressRef: (ref: VerseRef) => void;
   onSelectionEnd: (blockIndex: number, start: number, end: number) => void;
-  // Optional per-word style override keyed by the word's own char range within `text` —
-  // e.g. Children's Sermons uses this to keep "[stage directions]" italic/muted, a run
-  // style this component has no built-in concept of otherwise.
   extraStyleForWord?: (start: number, end: number) => TextStyle | undefined;
+  justify?: boolean; // kept so existing call sites compile; overlays fill gaps instead of CSS justify
 };
 
-// Renders one block's words as individually-measurable, individually-styleable `<Text>`
-// siblings in a flex-wrap row (never nested inside one parent `<Text>`) — this is
-// deliberate: React Native's `onLayout` is reliable for a real layout node like this, but
-// notoriously unreliable for inline runs nested inside a single parent Text, which rules
-// out the "one paragraph, one Text" approach for anything that needs per-word hit-testing
-// during a drag. The trade-off is losing `textAlign: 'justify'` (flex-wrap rows can't do
-// that) in exchange for gaining real press-and-drag text selection.
-//
-// Interaction: press and hold a word, then drag, to select a range — exactly like normal
-// text selection — then lift to finalize. A quick tap (no hold) on a scripture reference
-// still opens it immediately. `activateAfterLongPress` is what makes the drag gesture not
-// fight the surrounding ScrollView: a plain scroll swipe never holds still long enough to
-// arm it.
 export function HighlightableText({
   text,
   blockIndex,
@@ -68,9 +89,6 @@ export function HighlightableText({
   const words = useMemo(() => tokenizeWords(text), [text]);
   const refs = useMemo(() => findScriptureRefs(text), [text]);
 
-  // A reference's words snap together as one atomic unit for drag/tap purposes (so
-  // "Rom. 5:8" always selects or opens as a whole), without changing the underlying raw
-  // word-index numbering used for persistence.
   const refBoundsForWord = useMemo(() => {
     const map = new Map<number, [number, number]>();
     refs.forEach((ref) => {
@@ -102,19 +120,16 @@ export function HighlightableText({
   }, [refs, words]);
 
   const layoutsRef = useRef<Map<number, WordRect>>(new Map());
-  // Mirrors the liveAnchor/liveCurrent state below in refs too — handleEnd needs their
-  // latest values without depending on them, since a callback that changes identity on
-  // every drag update would reassign GestureDetector's gesture object mid-drag and risk
-  // cancelling the gesture that's actively tracking.
+  const originRef = useRef({ x: 0, y: 0 });
+  const containerRef = useRef<View>(null);
   const liveAnchorRef = useRef<number | null>(null);
   const liveCurrentRef = useRef<number | null>(null);
+  const handleSideRef = useRef<'start' | 'end' | null>(null);
   const [liveAnchor, setLiveAnchor] = useState<number | null>(null);
   const [liveCurrent, setLiveCurrent] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [layoutTick, setLayoutTick] = useState(0);
 
-  // Nearest-word hit test rather than exact rect containment — a finger landing in the
-  // small gap between two words (or two wrapped lines) should still resolve to whichever
-  // word is closest, not fall through to "nothing hit."
   const findNearestWord = useCallback((x: number, y: number): number | null => {
     let best: number | null = null;
     let bestDist = Infinity;
@@ -132,6 +147,17 @@ export function HighlightableText({
     });
     return best;
   }, []);
+
+  const clampRange = useCallback(
+    (start: number, end: number): [number, number] => {
+      let a = Math.min(start, end);
+      let b = Math.max(start, end);
+      a = refBoundsForWord.get(a)?.[0] ?? a;
+      b = refBoundsForWord.get(b)?.[1] ?? b;
+      return [a, b];
+    },
+    [refBoundsForWord]
+  );
 
   const handleBegin = useCallback(
     (x: number, y: number) => {
@@ -161,17 +187,39 @@ export function HighlightableText({
     const anchor = liveAnchorRef.current;
     const current = liveCurrentRef.current;
     if (anchor != null && current != null) {
-      let start = Math.min(anchor, current);
-      let end = Math.max(anchor, current);
-      start = refBoundsForWord.get(start)?.[0] ?? start;
-      end = refBoundsForWord.get(end)?.[1] ?? end;
+      const [start, end] = clampRange(anchor, current);
       onSelectionEnd(blockIndex, start, end);
     }
     liveAnchorRef.current = null;
     liveCurrentRef.current = null;
     setLiveAnchor(null);
     setLiveCurrent(null);
-  }, [refBoundsForWord, blockIndex, onSelectionEnd]);
+  }, [clampRange, blockIndex, onSelectionEnd]);
+
+  const measureOrigin = useCallback(() => {
+    containerRef.current?.measureInWindow((x, y) => {
+      originRef.current = { x, y };
+    });
+  }, []);
+
+  const beginHandle = useCallback(
+    (side: 'start' | 'end') => {
+      handleSideRef.current = side;
+      measureOrigin();
+    },
+    [measureOrigin]
+  );
+
+  const moveHandle = useCallback(
+    (absoluteX: number, absoluteY: number) => {
+      const idx = findNearestWord(absoluteX - originRef.current.x, absoluteY - originRef.current.y);
+      if (idx == null || !pendingRange) return;
+      const next =
+        handleSideRef.current === 'start' ? clampRange(idx, pendingRange.end) : clampRange(pendingRange.start, idx);
+      onSelectionEnd(blockIndex, next[0], next[1]);
+    },
+    [findNearestWord, pendingRange, clampRange, onSelectionEnd, blockIndex]
+  );
 
   const handleTapRef = useCallback(
     (x: number, y: number) => {
@@ -194,58 +242,132 @@ export function HighlightableText({
   );
 
   const tap = useMemo(() => Gesture.Tap().onEnd((e) => runOnJS(handleTapRef)(e.x, e.y)), [handleTapRef]);
-
   const composedGesture = useMemo(() => Gesture.Race(pan, tap), [pan, tap]);
+
+  const startHandlePan = useMemo(
+    () =>
+      Gesture.Pan()
+        .onStart(() => runOnJS(beginHandle)('start'))
+        .onUpdate((e) => runOnJS(moveHandle)(e.absoluteX, e.absoluteY)),
+    [beginHandle, moveHandle]
+  );
+  const endHandlePan = useMemo(
+    () =>
+      Gesture.Pan()
+        .onStart(() => runOnJS(beginHandle)('end'))
+        .onUpdate((e) => runOnJS(moveHandle)(e.absoluteX, e.absoluteY)),
+    [beginHandle, moveHandle]
+  );
 
   let liveStart: number | null = null;
   let liveEnd: number | null = null;
   if (dragging && liveAnchor != null && liveCurrent != null) {
-    liveStart = Math.min(liveAnchor, liveCurrent);
-    liveEnd = Math.max(liveAnchor, liveCurrent);
-    liveStart = refBoundsForWord.get(liveStart)?.[0] ?? liveStart;
-    liveEnd = refBoundsForWord.get(liveEnd)?.[1] ?? liveEnd;
+    [liveStart, liveEnd] = clampRange(liveAnchor, liveCurrent);
   }
 
-  const persistedColorForWord = (idx: number): string | undefined => {
-    let color: string | undefined;
-    for (const h of highlights) {
-      // -1/-1 marks a legacy whole-block highlight from before word ranges existed
-      // (see Sabbath School's sabbath_highlights table) — it applies to every word.
-      if (h.startWord === -1 || (idx >= h.startWord && idx <= h.endWord)) color = swatchHex[h.color];
+  const visibleStart = liveStart ?? pendingRange?.start ?? null;
+  const visibleEnd = liveEnd ?? pendingRange?.end ?? null;
+  const startRect = visibleStart != null ? layoutsRef.current.get(visibleStart) : undefined;
+  const endRect = visibleEnd != null ? layoutsRef.current.get(visibleEnd) : undefined;
+  const showHandles = !!pendingRange && !dragging && startRect && endRect;
+
+  const overlayBands = useMemo(() => {
+    const bands: Band[] = [];
+    highlights.forEach((h, hi) => {
+      const start = h.startWord === -1 ? 0 : h.startWord;
+      const end = h.startWord === -1 ? words.length - 1 : h.endWord;
+      bands.push(...bandsForRange(layoutsRef.current, start, end, swatchHex[h.color], `h${hi}`));
+    });
+    if (visibleStart != null && visibleEnd != null) {
+      bands.push(...bandsForRange(layoutsRef.current, visibleStart, visibleEnd, pendingColor, 'pending'));
     }
-    return color;
-  };
+    return bands;
+    // layoutTick forces a recompute after word positions are known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlights, visibleStart, visibleEnd, pendingColor, swatchHex, words.length, layoutTick]);
 
   return (
     <GestureDetector gesture={composedGesture}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {words.map((w, idx) => {
-          const isLive = liveStart != null && liveEnd != null && idx >= liveStart && idx <= liveEnd;
-          const isPending = !isLive && !!pendingRange && idx >= pendingRange.start && idx <= pendingRange.end;
-          const ref = refForWord.get(idx);
-          const backgroundColor = isLive || isPending ? pendingColor : persistedColorForWord(idx);
-          const extraStyle = extraStyleForWord?.(w.start, w.end);
-          return (
-            <Text
-              key={idx}
-              onLayout={(e: LayoutChangeEvent) => {
-                const { x, y, width, height } = e.nativeEvent.layout;
-                layoutsRef.current.set(idx, { x, y, width, height });
-              }}
-              style={[
-                textStyle,
-                extraStyle,
-                {
-                  backgroundColor,
-                  color: ref ? linkColor : extraStyle?.color ?? textStyle?.color,
-                  textDecorationLine: ref ? 'underline' : 'none',
-                },
-              ]}
-            >
-              {w.word}{' '}
-            </Text>
-          );
-        })}
+      <View ref={containerRef} collapsable={false} style={{ width: '100%' }}>
+        {overlayBands.map((band) => (
+          <View
+            key={band.key}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: band.x,
+              top: band.y,
+              width: band.width,
+              height: band.height,
+              backgroundColor: band.color,
+              borderRadius: 2,
+            }}
+          />
+        ))}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: '100%' }}>
+          {words.map((w, idx) => {
+            const ref = refForWord.get(idx);
+            const extraStyle = extraStyleForWord?.(w.start, w.end);
+            return (
+              <Text
+                key={idx}
+                onLayout={(e: LayoutChangeEvent) => {
+                  const { x, y, width, height } = e.nativeEvent.layout;
+                  layoutsRef.current.set(idx, { x, y, width, height });
+                  if (idx === words.length - 1) setLayoutTick((n) => n + 1);
+                }}
+                style={[
+                  textStyle,
+                  extraStyle,
+                  {
+                    color: ref ? linkColor : extraStyle?.color ?? textStyle?.color,
+                    textDecorationLine: ref ? 'underline' : 'none',
+                  },
+                ]}
+              >
+                {w.word}{' '}
+              </Text>
+            );
+          })}
+        </View>
+        {showHandles ? (
+          <>
+            <GestureDetector gesture={startHandlePan}>
+              <View
+                hitSlop={12}
+                style={{
+                  position: 'absolute',
+                  left: startRect.x - 8,
+                  top: startRect.y + startRect.height - 4,
+                  width: 16,
+                  height: 16,
+                  borderRadius: 8,
+                  backgroundColor: theme.colors.primary,
+                  borderWidth: 2,
+                  borderColor: theme.colors.surface,
+                  zIndex: 4,
+                }}
+              />
+            </GestureDetector>
+            <GestureDetector gesture={endHandlePan}>
+              <View
+                hitSlop={12}
+                style={{
+                  position: 'absolute',
+                  left: endRect.x + endRect.width - 8,
+                  top: endRect.y + endRect.height - 4,
+                  width: 16,
+                  height: 16,
+                  borderRadius: 8,
+                  backgroundColor: theme.colors.primary,
+                  borderWidth: 2,
+                  borderColor: theme.colors.surface,
+                  zIndex: 4,
+                }}
+              />
+            </GestureDetector>
+          </>
+        ) : null}
       </View>
     </GestureDetector>
   );

@@ -3,14 +3,14 @@ import { FlatList, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Volume2 } from '@/components/ui/Icon';
+import { ChevronDown, Volume2 } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { getQuarterData, SabbathDay, SabbathQuarterData } from '@/database/sabbathSchool';
 import { findScriptureRefs } from '@/database/scriptureRefs';
 import { getSabbathAnswers, saveSabbathAnswer } from '@/database/sabbathAnswers';
 import { addSabbathHighlight, getSabbathHighlights, removeSabbathHighlight, SabbathHighlight } from '@/database/sabbathHighlights';
-import { HighlightColor } from '@/database/highlights';
+import { HIGHLIGHT_HEX, HighlightColor } from '@/database/highlights';
 import { useReadAloud } from '@/hooks/useReadAloud';
 import { splitForSpeech } from '@/utils/speechText';
 import { VersePopup, VerseRef } from '@/components/bible/VersePopup';
@@ -20,8 +20,10 @@ import { DiscussionQuestionCard } from '@/components/sabbath/DiscussionQuestionC
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ReadAloudBar } from '@/components/reader/ReadAloudBar';
 import { VoiceSettingsSheet } from '@/components/reader/VoiceSettingsSheet';
-import { HighlightableText } from '@/components/reader/HighlightableText';
+import { HighlightableText, sliceByWordRange } from '@/components/reader/HighlightableText';
 import { HighlightActionBar } from '@/components/reader/HighlightActionBar';
+import { LessonTable } from '@/components/sabbath/LessonTable';
+import { parseTableFromText, tableLooksScrambled } from '@/utils/markdownTable';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
 const DAY_NAMES = ['Sabbath', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -53,6 +55,12 @@ function renderBlockText(text: string, linkColor: string, onPressRef: (ref: Vers
 const MEMORY_TEXT_RE = /^Memory Text:\s*/i;
 const ADDITIONAL_READING_RE = /^Additional Reading/i;
 
+// Lesson days are Sabbath (Sat) then Sun–Fri. JS getDay() is 0=Sun … 6=Sat.
+function lessonIndexForToday(): number {
+  const weekday = new Date().getDay();
+  return weekday === 6 ? 0 : weekday + 1;
+}
+
 export default function SabbathLessonReaderScreen() {
   const theme = useTheme();
   const { width: SCREEN_WIDTH } = useWindowDimensions();
@@ -67,6 +75,7 @@ export default function SabbathLessonReaderScreen() {
   const [answers, setAnswers] = useState<Map<number, string>>(new Map());
   const [highlights, setHighlights] = useState<Map<number, SabbathHighlight[]>>(new Map());
   const [pending, setPending] = useState<{ block: number; start: number; end: number } | null>(null);
+  const [dayMenuOpen, setDayMenuOpen] = useState(false);
   const listRef = useRef<FlatList<SabbathDay>>(null);
   const answerTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
   const isSelecting = pending != null;
@@ -100,15 +109,15 @@ export default function SabbathLessonReaderScreen() {
 
   const lesson = quarter?.lessons.find((l) => l.week === weekNumber);
 
-  // Deep-links from the dashboard ("today's lesson") name an exact day — jump straight to
-  // its page once the lesson has loaded, instead of always opening on Sabbath.
+  // Open on today's lesson day (Sabbath when it's Saturday), or the day named in a
+  // dashboard deep-link. The header then shows only that day's name plus a dropdown.
   useEffect(() => {
     if (!lesson || appliedInitialDay.current) return;
     appliedInitialDay.current = true;
-    if (!dayParam) return;
-    const idx = lesson.days.findIndex((d) => d.day === Number(dayParam));
+    const fromParam = dayParam ? lesson.days.findIndex((d) => d.day === Number(dayParam)) : -1;
+    const idx = fromParam >= 0 ? fromParam : Math.min(lessonIndexForToday(), lesson.days.length - 1);
+    setActiveDay(idx);
     if (idx > 0) {
-      setActiveDay(idx);
       requestAnimationFrame(() => listRef.current?.scrollToIndex({ index: idx, animated: false }));
     }
   }, [lesson, dayParam]);
@@ -240,6 +249,16 @@ export default function SabbathLessonReaderScreen() {
           onChangeAnswer={(text) => handleAnswerChange(lesson.days[activeDay].day, index, text)}
         />
       );
+    } else if (block.type === 'table' || tableLooksScrambled(block.text)) {
+      const table =
+        block.header && block.rows
+          ? { header: block.header, rows: block.rows }
+          : parseTableFromText(block.text);
+      content = table ? (
+        <LessonTable header={table.header} rows={table.rows} />
+      ) : (
+        <Body style={{ marginBottom: theme.spacing.sm, textAlign: 'justify' }}>{block.text}</Body>
+      );
     } else if (block.type === 'heading') {
       content = (
         <Body
@@ -248,6 +267,7 @@ export default function SabbathLessonReaderScreen() {
             fontSize: theme.fontSize.base,
             marginTop: theme.spacing.sm,
             marginBottom: theme.spacing.xs,
+            textAlign: 'justify',
           }}
         >
           {block.text}
@@ -263,16 +283,14 @@ export default function SabbathLessonReaderScreen() {
         content = (
           <View
             style={{
-              borderLeftWidth: 3,
-              borderLeftColor: theme.colors.accent,
-              backgroundColor: theme.colors.accentSoft,
+              backgroundColor: isMemoryText ? theme.colors.primarySoft : theme.colors.accentSoft,
               borderRadius: theme.radius.sm,
               padding: theme.spacing.sm + 2,
               marginBottom: theme.spacing.sm,
             }}
           >
             {isMemoryText && (
-              <Body style={{ fontFamily: theme.fontFamily.sansBold, color: theme.colors.onAccent, marginBottom: 4 }}>
+              <Body style={{ fontFamily: theme.fontFamily.sansBold, color: theme.colors.primary, marginBottom: 4 }}>
                 Memory Text:
               </Body>
             )}
@@ -281,13 +299,15 @@ export default function SabbathLessonReaderScreen() {
               blockIndex={index}
               highlights={blockHighlights}
               pendingRange={pendingRange}
-              pendingColor={theme.colors.primarySoft}
-              linkColor={theme.colors.onAccent}
+              pendingColor={HIGHLIGHT_HEX[theme.scheme].yellow}
+              linkColor={theme.colors.primary}
+              justify
               textStyle={{
                 fontFamily: theme.fontFamily.serifItalic,
                 fontSize: theme.fontSize.base,
                 lineHeight: theme.lineHeight.base,
-                color: theme.colors.onAccent,
+                fontStyle: 'italic',
+                color: theme.colors.text,
               }}
               onPressRef={setPopupRef}
               onSelectionEnd={handleSelectionEnd}
@@ -302,8 +322,9 @@ export default function SabbathLessonReaderScreen() {
               blockIndex={index}
               highlights={blockHighlights}
               pendingRange={pendingRange}
-              pendingColor={theme.colors.primarySoft}
+              pendingColor={HIGHLIGHT_HEX[theme.scheme].yellow}
               linkColor={theme.colors.primary}
+              justify
               textStyle={{
                 fontFamily: theme.fontFamily.serifRegular,
                 fontSize: theme.fontSize.md,
@@ -368,42 +389,76 @@ export default function SabbathLessonReaderScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.xs, paddingBottom: theme.spacing.xs, gap: theme.spacing.sm }}
-      >
-        {lesson.days.map((day, i) => (
-          <PressableScale
-            key={day.day}
-            onPress={() => {
-              listRef.current?.scrollToIndex({ index: i, animated: true });
-              setActiveDay(i);
+      <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.xs, zIndex: 20 }}>
+        <PressableScale onPress={() => setDayMenuOpen((open) => !open)} scaleTo={0.98} style={{ alignSelf: 'flex-start' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingVertical: 8,
+              paddingHorizontal: 14,
+              borderRadius: theme.radius.pill,
+              backgroundColor: theme.colors.surface,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              ...theme.shadow.subtle,
             }}
-            scaleTo={0.96}
           >
-            <View
-              style={{
-                paddingVertical: theme.spacing.xs + 2,
-                paddingHorizontal: theme.spacing.sm + 2,
-                borderRadius: theme.radius.pill,
-                backgroundColor: activeDay === i ? theme.colors.primary : theme.colors.surfaceMuted,
-              }}
-            >
-              <Body
-                style={{
-                  fontSize: theme.fontSize.sm,
-                  color: activeDay === i ? theme.colors.onPrimary : theme.colors.textMuted,
-                  fontFamily: theme.fontFamily.sansMedium,
+            <Body style={{ fontFamily: theme.fontFamily.sansSemiBold, color: theme.colors.primary, fontSize: theme.fontSize.sm }}>
+              {DAY_NAMES[lesson.days[activeDay]?.day - 1] ?? 'Sabbath'}
+              {lesson.days[activeDay]?.date ? ` · ${lesson.days[activeDay].date}` : ''}
+            </Body>
+            <ChevronDown size={16} color={theme.colors.primary} />
+          </View>
+        </PressableScale>
+        {dayMenuOpen && (
+          <View
+            style={{
+              position: 'absolute',
+              top: 48,
+              left: theme.spacing.lg,
+              minWidth: 160,
+              backgroundColor: theme.colors.surface,
+              borderRadius: theme.radius.md,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              ...theme.shadow.card,
+              overflow: 'hidden',
+              zIndex: 30,
+            }}
+          >
+            {lesson.days.map((day, i) => (
+              <PressableScale
+                key={day.day}
+                onPress={() => {
+                  setDayMenuOpen(false);
+                  setActiveDay(i);
+                  listRef.current?.scrollToIndex({ index: i, animated: true });
                 }}
+                scaleTo={0.98}
               >
-                {DAY_NAMES[day.day - 1] ?? `Day ${day.day}`}
-              </Body>
-            </View>
-          </PressableScale>
-        ))}
-      </ScrollView>
+                <View
+                  style={{
+                    paddingVertical: 10,
+                    paddingHorizontal: theme.spacing.md,
+                    backgroundColor: activeDay === i ? theme.colors.primarySoft : 'transparent',
+                  }}
+                >
+                  <Body
+                    style={{
+                      color: activeDay === i ? theme.colors.primary : theme.colors.text,
+                      fontFamily: activeDay === i ? theme.fontFamily.sansSemiBold : theme.fontFamily.sansRegular,
+                    }}
+                  >
+                    {DAY_NAMES[day.day - 1] ?? `Day ${day.day}`}
+                  </Body>
+                </View>
+              </PressableScale>
+            ))}
+          </View>
+        )}
+      </View>
 
       <FlatList
         ref={listRef}
@@ -442,10 +497,9 @@ export default function SabbathLessonReaderScreen() {
               style={{ width: SCREEN_WIDTH }}
               contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
             >
-              <Label style={{ color: theme.colors.primary, marginBottom: 2 }}>
-                {DAY_NAMES[day.day - 1] ?? `Day ${day.day}`} · {day.date}
-              </Label>
-              <Heading style={{ fontSize: theme.fontSize.lg, marginBottom: theme.spacing.sm }}>{day.title}</Heading>
+              <Heading style={{ fontSize: theme.fontSize.lg, marginBottom: theme.spacing.sm, textAlign: 'justify' }}>
+                {day.title}
+              </Heading>
               {renderDayBlocks(day, isActiveDay)}
             </ScrollView>
           );
@@ -455,6 +509,13 @@ export default function SabbathLessonReaderScreen() {
       {isSelecting && pending && (
         <HighlightActionBar
           wordCount={pending.end - pending.start + 1}
+          selectedText={sliceByWordRange(
+            MEMORY_TEXT_RE.test(lesson.days[activeDay]?.blocks[pending.block]?.text ?? '')
+              ? (lesson.days[activeDay]?.blocks[pending.block]?.text ?? '').replace(MEMORY_TEXT_RE, '')
+              : (lesson.days[activeDay]?.blocks[pending.block]?.text ?? ''),
+            pending.start,
+            pending.end
+          )}
           hasExistingHighlight={overlappingHighlights.length > 0}
           onPickColor={applyHighlight}
           onRemove={removeOverlapping}

@@ -17,7 +17,7 @@ import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ReadAloudBar } from '@/components/reader/ReadAloudBar';
 import { VoiceSettingsSheet } from '@/components/reader/VoiceSettingsSheet';
-import { HighlightableText } from '@/components/reader/HighlightableText';
+import { HighlightableText, sliceByWordRange } from '@/components/reader/HighlightableText';
 import { HighlightActionBar } from '@/components/reader/HighlightActionBar';
 import { Heading, Label } from '@/components/ui/Typography';
 
@@ -231,6 +231,7 @@ export default function CommentaryEntriesScreen() {
       {pending ? (
         <HighlightActionBar
           wordCount={pending.end - pending.start + 1}
+          selectedText={sliceByWordRange(chapter.entries[pending.block]?.content ?? '', pending.start, pending.end)}
           hasExistingHighlight={overlapping.length > 0}
           onPickColor={applyColor}
           onRemove={applyRemove}

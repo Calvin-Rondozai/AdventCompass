@@ -1,30 +1,55 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import React from 'react';
+import { Linking, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { PageLoader } from '@/components/ui/PageLoader';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { Body, Heading, Label } from '@/components/ui/Typography';
+import { CONTACT_EMAIL, LEGAL_LAST_UPDATED } from '@/constants/legal';
 
-export function HostedLegalPage({ url }: { url: string }) {
+export type LegalSection = {
+  heading: string;
+  paragraphs: string[];
+};
+
+export function HostedLegalPage({
+  url,
+  sections,
+}: {
+  url: string;
+  sections: LegalSection[];
+}) {
   const theme = useTheme();
-  const [loading, setLoading] = useState(true);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
-      <View style={{ flex: 1 }}>
-        <WebView
-          source={{ uri: url }}
-          onLoadEnd={() => setLoading(false)}
-          startInLoadingState={false}
-          style={{ flex: 1, backgroundColor: theme.colors.background }}
-        />
-        {loading ? (
-          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
-            <PageLoader />
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: theme.spacing.lg,
+          paddingTop: theme.spacing.md,
+          paddingBottom: theme.spacing.xxl,
+        }}
+      >
+        <Label style={{ marginBottom: theme.spacing.lg }}>Last updated: {LEGAL_LAST_UPDATED}</Label>
+        {sections.map((section) => (
+          <View key={section.heading} style={{ marginBottom: theme.spacing.lg }}>
+            <Heading style={{ fontSize: theme.fontSize.lg, marginBottom: theme.spacing.sm }}>{section.heading}</Heading>
+            {section.paragraphs.map((paragraph) => (
+              <Body key={paragraph.slice(0, 48)} style={{ marginBottom: theme.spacing.sm, color: theme.colors.textMuted }}>
+                {paragraph}
+              </Body>
+            ))}
           </View>
-        ) : null}
-      </View>
+        ))}
+        <PressableScale onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`)} scaleTo={0.98}>
+          <Body style={{ color: theme.colors.primary, textDecorationLine: 'underline' }}>{CONTACT_EMAIL}</Body>
+        </PressableScale>
+        <PressableScale onPress={() => Linking.openURL(url)} scaleTo={0.98}>
+          <Body style={{ color: theme.colors.primary, marginTop: theme.spacing.md, textDecorationLine: 'underline' }}>
+            Open full page in browser
+          </Body>
+        </PressableScale>
+      </ScrollView>
     </SafeAreaView>
   );
 }

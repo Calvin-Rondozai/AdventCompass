@@ -1,6 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export type SabbathBlock = { type: 'heading' | 'quote' | 'paragraph' | 'question'; text: string };
+export type SabbathBlock = {
+  type: 'heading' | 'quote' | 'paragraph' | 'question' | 'table';
+  text: string;
+  header?: string[];
+  rows?: string[][];
+};
 export type SabbathDay = { day: number; title: string; date: string; blocks: SabbathBlock[] };
 export type SabbathLesson = { week: number; title: string; startDate: string; days: SabbathDay[] };
 export type SabbathQuarterData = {
@@ -229,7 +234,12 @@ export function flattenLessonForAI(lesson: CurrentWeekLesson, maxChars: number):
   for (const day of lesson.days) {
     lines.push(`\n${day.title}`);
     for (const block of day.blocks) {
-      lines.push(block.text);
+      if (block.type === 'table' && block.header && block.rows) {
+        lines.push(block.header.join(' | '));
+        for (const row of block.rows) lines.push(row.join(' | '));
+      } else {
+        lines.push(block.text);
+      }
     }
   }
   const full = lines.join('\n');

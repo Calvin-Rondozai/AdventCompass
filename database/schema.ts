@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 export const CREATE_TABLES_SQL = `
 CREATE TABLE IF NOT EXISTS bible (
@@ -245,4 +245,22 @@ CREATE TABLE IF NOT EXISTS bible_scroll_events (
 );
 CREATE INDEX IF NOT EXISTS idx_bible_scroll_events_topic ON bible_scroll_events (topic, action);
 CREATE INDEX IF NOT EXISTS idx_bible_scroll_events_kind ON bible_scroll_events (kind, action);
+
+-- App / Bible Scroll session lengths and Bible book opens, used by Settings → Report.
+CREATE TABLE IF NOT EXISTS usage_sessions (
+  id INTEGER PRIMARY KEY NOT NULL,
+  kind TEXT NOT NULL,
+  date TEXT NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_usage_sessions_kind_date ON usage_sessions (kind, date);
+
+CREATE TABLE IF NOT EXISTS book_opens (
+  id INTEGER PRIMARY KEY NOT NULL,
+  book TEXT NOT NULL,
+  chapter INTEGER NOT NULL,
+  opened_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_book_opens_book ON book_opens (book);
 `;

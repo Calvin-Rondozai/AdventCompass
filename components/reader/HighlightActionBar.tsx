@@ -1,6 +1,7 @@
 import React from 'react';
-import { View } from 'react-native';
-import { CloseCircle, X } from '@/components/ui/Icon';
+import { Platform, ToastAndroid, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { CloseCircle, Copy, X } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { HIGHLIGHT_COLORS, HIGHLIGHT_SWATCH, HighlightColor } from '@/database/highlights';
@@ -10,15 +11,30 @@ import { Body } from '@/components/ui/Typography';
 
 type Props = {
   wordCount: number;
+  selectedText?: string;
   hasExistingHighlight: boolean;
   onPickColor: (color: HighlightColor) => void;
   onRemove: () => void;
   onCancel: () => void;
 };
 
-export function HighlightActionBar({ wordCount, hasExistingHighlight, onPickColor, onRemove, onCancel }: Props) {
+export function HighlightActionBar({
+  wordCount,
+  selectedText,
+  hasExistingHighlight,
+  onPickColor,
+  onRemove,
+  onCancel,
+}: Props) {
   const theme = useTheme();
   const swatch = HIGHLIGHT_SWATCH[theme.scheme];
+
+  const handleCopy = async () => {
+    const text = selectedText?.trim();
+    if (!text) return;
+    await Clipboard.setStringAsync(text);
+    if (Platform.OS === 'android') ToastAndroid.show('Copied', ToastAndroid.SHORT);
+  };
 
   return (
     <View
@@ -30,7 +46,7 @@ export function HighlightActionBar({ wordCount, hasExistingHighlight, onPickColo
         paddingVertical: theme.spacing.lg,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: theme.spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: theme.spacing.md, flexWrap: 'wrap' }}>
         {HIGHLIGHT_COLORS.map((c) => (
           <PressableScale key={c} onPress={() => onPickColor(c)} scaleTo={0.85}>
             <View
@@ -45,11 +61,27 @@ export function HighlightActionBar({ wordCount, hasExistingHighlight, onPickColo
             />
           </PressableScale>
         ))}
-        {hasExistingHighlight ? (
-          <IconTip label="Remove highlight" onPress={onRemove}>
-            <CloseCircle size={44} color={theme.colors.danger} fill={theme.colors.danger} />
-          </IconTip>
-        ) : null}
+        <IconTip label="Remove highlight" onPress={onRemove}>
+          <CloseCircle
+            size={44}
+            color={hasExistingHighlight ? theme.colors.danger : theme.colors.textFaint}
+            fill={hasExistingHighlight ? theme.colors.danger : 'transparent'}
+          />
+        </IconTip>
+        <IconTip label="Copy" onPress={handleCopy}>
+          <View
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: theme.colors.surfaceMuted,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Copy size={20} color={theme.colors.primary} />
+          </View>
+        </IconTip>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Body style={{ flex: 1, fontSize: theme.fontSize.base }}>

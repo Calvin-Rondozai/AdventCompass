@@ -9,6 +9,7 @@ import {
   SabbathLesson,
   SabbathQuarterData,
 } from '@/database/sabbathSchool';
+import { parseTableFromText } from '@/utils/markdownTable';
 
 // The official Sabbath School app (Adventech, for the GC Sabbath School & Personal
 // Ministries department) has no public API — but its content repo is public, unauthenticated,
@@ -131,14 +132,17 @@ function parseDayFile(raw: string): { title: string; date: string; blocks: Sabba
   let bufType: SabbathBlock['type'] = 'paragraph';
   const flush = () => {
     if (buf.length) {
-      const text = cleanInline(buf.join(' '));
+      const text = bufType === 'table' ? buf.join('\n') : cleanInline(buf.join(' '));
       if (text) blocks.push({ type: bufType, text });
     }
     buf = [];
     bufType = 'paragraph';
   };
-  for (const rawLine of lines) {
-    const line = rawLine.trimEnd();
+  const isSepLine = (value: string) => /^[\s|:-]+$/.test(value.trim()) && value.includes('-') && value.includes('|');
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trimEnd();
+    const next = lines[i + 1]?.trimEnd() ?? '';
     if (!line.trim()) {
       flush();
       continue;
@@ -146,6 +150,28 @@ function parseDayFile(raw: string): { title: string; date: string; blocks: Sabba
     if (/^#{2,6}\s+/.test(line)) {
       flush();
       blocks.push({ type: 'heading', text: cleanInline(line.replace(/^#{2,6}\s+/, '')) });
+      continue;
+    }
+    if (line.includes('|') && isSepLine(next)) {
+      flush();
+      const tableLines = [line, next];
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+        tableLines.push(lines[i].trimEnd());
+        i++;
+      }
+      i--;
+      const parsed = parseTableFromText(tableLines.join('\n'));
+      if (parsed) {
+        blocks.push({
+          type: 'table',
+          text: tableLines.join('\n'),
+          header: parsed.header.map(cleanInline),
+          rows: parsed.rows.map((row) => row.map(cleanInline)),
+        });
+      } else {
+        blocks.push({ type: 'paragraph', text: cleanInline(tableLines.join(' ')) });
+      }
       continue;
     }
     // Discussion questions are wrapped in a single backtick-fenced line in the source —

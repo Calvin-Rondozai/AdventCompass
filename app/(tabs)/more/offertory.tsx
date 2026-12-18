@@ -33,35 +33,68 @@ export default function OffertoryReadingScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md, paddingBottom: theme.spacing.xxl }}>
+      <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg }}>
         <AnimatedCard>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: theme.spacing.sm }}>
             <HandCoins size={16} color={theme.colors.accent} strokeWidth={2} />
             <Label style={{ color: theme.colors.accent }}>Offertory Reading</Label>
           </View>
-          {verses.length > 0 ? (
-            <ScriptureQuote style={{ marginBottom: theme.spacing.sm }}>
-              “{verses.map((v) => v.text).join(' ')}”
-            </ScriptureQuote>
-          ) : (
-            <Body style={{ color: theme.colors.textMuted, marginBottom: theme.spacing.sm }}>Loading…</Body>
-          )}
-          <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold }}>
+          <ScrollView
+            nestedScrollEnabled
+            style={{ maxHeight: 168 }}
+            showsVerticalScrollIndicator
+          >
+            {verses.length > 0 ? (
+              <ScriptureQuote>
+                “
+                {verses.map((v) => (
+                  <Body key={v.id} style={{ fontFamily: theme.fontFamily.serifRegular, fontSize: theme.fontSize.lg, lineHeight: theme.lineHeight.xl }}>
+                    <Body style={{ fontFamily: theme.fontFamily.sansSemiBold, color: theme.colors.primary, fontSize: theme.fontSize.lg }}>
+                      {v.verse}.{' '}
+                    </Body>
+                    {v.text}{' '}
+                  </Body>
+                ))}
+                ”
+              </ScriptureQuote>
+            ) : (
+              <Body style={{ color: theme.colors.textMuted }}>Loading…</Body>
+            )}
+          </ScrollView>
+          <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold, marginTop: theme.spacing.sm }}>
             {getLocalizedBookName(translation, selected.book)} {selected.chapter}:{selected.verseStart}
             {selected.verseEnd ? `-${selected.verseEnd}` : ''}
           </Body>
-          <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginTop: theme.spacing.sm }}>
-            {selected.comment}
-          </Body>
+          <Label style={{ marginTop: theme.spacing.md, marginBottom: theme.spacing.xs }}>Talking points</Label>
+          {selected.talkPoints.map((point) => (
+            <View key={point} style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+              <Body style={{ color: theme.colors.accent, fontFamily: theme.fontFamily.sansSemiBold }}>•</Body>
+              <Body style={{ flex: 1, fontSize: theme.fontSize.sm, lineHeight: theme.lineHeight.sm }}>{point}</Body>
+            </View>
+          ))}
         </AnimatedCard>
+      </View>
 
-        <Label style={{ marginTop: theme.spacing.sm }}>All Readings</Label>
-        {OFFERTORY_REFERENCES.map((ref) => {
+      <Label style={{ marginHorizontal: theme.spacing.lg, marginTop: theme.spacing.md, marginBottom: theme.spacing.sm }}>
+        All Readings
+      </Label>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingHorizontal: theme.spacing.lg,
+          gap: theme.spacing.sm,
+          paddingBottom: theme.spacing.xxl,
+        }}
+      >
+        {OFFERTORY_REFERENCES.map((ref, index) => {
           const isSelected = formatOffertoryRef(ref) === formatOffertoryRef(selected);
           return (
             <PressableScale key={formatOffertoryRef(ref)} onPress={() => setSelected(ref)} scaleTo={0.99}>
               <View
                 style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: theme.spacing.sm,
                   backgroundColor: theme.colors.surface,
                   borderRadius: theme.radius.md,
                   borderWidth: 1,
@@ -69,7 +102,10 @@ export default function OffertoryReadingScreen() {
                   padding: theme.spacing.md,
                 }}
               >
-                <Body style={{ fontFamily: theme.fontFamily.sansSemiBold }}>
+                <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold, minWidth: 24 }}>
+                  {index + 1}.
+                </Body>
+                <Body style={{ flex: 1, fontFamily: theme.fontFamily.sansSemiBold }}>
                   {getLocalizedBookName(translation, ref.book)} {ref.chapter}:{ref.verseStart}
                   {ref.verseEnd ? `-${ref.verseEnd}` : ''}
                 </Body>

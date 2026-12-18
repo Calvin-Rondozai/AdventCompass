@@ -21,7 +21,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 // from any SafeAreaView we render (every screen already uses
 // react-native-safe-area-context). Nothing to fix on our end; silence the noise.
 LogBox.ignoreLogs(['SafeAreaView has been deprecated']);
-import { useFonts, Lora_400Regular, Lora_500Medium, Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';
+import { useFonts, Lora_400Regular, Lora_400Regular_Italic, Lora_500Medium, Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';
 import {
   Raleway_300Light,
   Raleway_400Regular,
@@ -30,6 +30,7 @@ import {
   Raleway_700Bold,
 } from '@expo-google-fonts/raleway';
 import { ThemeProvider } from '@/theme/ThemeProvider';
+import { useUsageTracker } from '@/hooks/useUsageTracker';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/database/migrate';
 import { TabBarVisibilityProvider } from '@/hooks/useTabBarVisibility';
 import { AudioPlayerProvider } from '@/contexts/AudioPlayerProvider';
@@ -46,6 +47,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Lora_400Regular,
+    Lora_400Regular_Italic,
     Lora_500Medium,
     Lora_600SemiBold,
     Lora_700Bold,
@@ -94,6 +96,7 @@ export default function RootLayout() {
 function RootReady({ onReady }: { onReady: () => void }) {
   const db = useSQLiteContext();
   const theme = useTheme();
+  useUsageTracker('app');
   const pathname = usePathname();
   const lastAttempt = useRef(0);
   const [needsOnboarding, setNeedsOnboarding] = useState<boolean | null>(null);

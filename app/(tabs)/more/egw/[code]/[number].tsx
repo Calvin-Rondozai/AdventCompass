@@ -16,7 +16,7 @@ import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ReadAloudBar } from '@/components/reader/ReadAloudBar';
 import { VoiceSettingsSheet } from '@/components/reader/VoiceSettingsSheet';
-import { HighlightableText } from '@/components/reader/HighlightableText';
+import { HighlightableText, sliceByWordRange } from '@/components/reader/HighlightableText';
 import { HighlightActionBar } from '@/components/reader/HighlightActionBar';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
@@ -96,7 +96,7 @@ export default function EgwChapterReaderScreen() {
   // it — the two interactions would otherwise fight over the same taps/long-presses on
   // the same paragraph text. Toggled explicitly from the header so only one is ever
   // mounted at a time.
-  const [wordHighlightMode, setWordHighlightMode] = useState(false);
+  const [wordHighlightMode, setWordHighlightMode] = useState(true);
   const wordContentKey = `${code}|${chapterNumber}`;
   const [wordHighlights, setWordHighlights] = useState<Map<number, WordHighlight[]>>(new Map());
   const [pendingWordRange, setPendingWordRange] = useState<{ block: number; start: number; end: number } | null>(null);
@@ -393,6 +393,7 @@ export default function EgwChapterReaderScreen() {
       {wordHighlightMode && pendingWordRange ? (
         <HighlightActionBar
           wordCount={pendingWordRange.end - pendingWordRange.start + 1}
+          selectedText={sliceByWordRange(paragraphs[pendingWordRange.block] ?? '', pendingWordRange.start, pendingWordRange.end)}
           hasExistingHighlight={overlappingWordHighlights.length > 0}
           onPickColor={applyWordColor}
           onRemove={removeWordHighlightRange}

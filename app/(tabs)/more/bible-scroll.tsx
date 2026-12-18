@@ -14,7 +14,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { MotiView } from 'moti';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Bookmark, ChevronLeft, Heart, ShareIcon } from '@/components/ui/Icon';
+import { Bookmark, ChevronLeft, Heart, SendIcon } from '@/components/ui/Icon';
+import { IconTip } from '@/components/ui/IconTip';
 import { ConfettiBurst } from '@/components/ui/ConfettiBurst';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -30,6 +31,7 @@ import {
   type ScrollCard,
 } from '@/database/bibleScroll';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
+import { useUsageTracker } from '@/hooks/useUsageTracker';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const KIND_COPY: Record<ScrollCard['kind'], string> = {
@@ -88,6 +90,7 @@ export default function BibleScrollScreen() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { translation, loaded: translationLoaded } = useBibleTranslation();
+  useUsageTracker('bible_scroll');
 
   const [cards, setCards] = useState<ScrollCard[]>([]);
   const [liked, setLiked] = useState<Set<string>>(new Set());
@@ -280,7 +283,7 @@ export default function BibleScrollScreen() {
               gap: 18,
             }}
           >
-            <PressableScale onPress={() => likeCard(item)} style={{ alignItems: 'center' }}>
+            <IconTip label="Like" onPress={() => likeCard(item)} style={{ alignItems: 'center' }}>
               <View
                 style={{
                   width: 48,
@@ -294,9 +297,9 @@ export default function BibleScrollScreen() {
                 <Heart size={28} color={isLiked ? '#FB7185' : '#fff'} fill={isLiked ? '#FB7185' : 'transparent'} />
               </View>
               <Label style={{ color: '#fff', marginTop: 4, fontSize: 11 }}>{isLiked ? 'Loved' : 'Like'}</Label>
-            </PressableScale>
+            </IconTip>
 
-            <PressableScale onPress={() => shareCard(item)} style={{ alignItems: 'center' }}>
+            <IconTip label="Share" onPress={() => shareCard(item)} style={{ alignItems: 'center' }}>
               <View
                 style={{
                   width: 48,
@@ -307,12 +310,12 @@ export default function BibleScrollScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <ShareIcon size={24} color="#fff" />
+                <SendIcon size={24} color="#fff" />
               </View>
               <Label style={{ color: '#fff', marginTop: 4, fontSize: 11 }}>Share</Label>
-            </PressableScale>
+            </IconTip>
 
-            <PressableScale onPress={() => saveCard(item)} style={{ alignItems: 'center' }}>
+            <IconTip label="Save" onPress={() => saveCard(item)} style={{ alignItems: 'center' }}>
               <View
                 style={{
                   width: 48,
@@ -326,7 +329,7 @@ export default function BibleScrollScreen() {
                 <Bookmark size={26} color={isSaved ? '#FBBF24' : '#fff'} fill={isSaved ? '#FBBF24' : 'transparent'} />
               </View>
               <Label style={{ color: '#fff', marginTop: 4, fontSize: 11 }}>{isSaved ? 'Saved' : 'Save'}</Label>
-            </PressableScale>
+            </IconTip>
           </View>
 
           <View
@@ -404,9 +407,9 @@ export default function BibleScrollScreen() {
           justifyContent: 'space-between',
         }}
       >
-        <PressableScale onPress={() => navigation.goBack()} style={{ padding: 8 }}>
+        <IconTip label="Back" onPress={() => navigation.goBack()} style={{ padding: 8 }}>
           <ChevronLeft size={30} color="#fff" />
-        </PressableScale>
+        </IconTip>
         <View
           style={{
             backgroundColor: 'rgba(0,0,0,0.28)',
@@ -417,9 +420,9 @@ export default function BibleScrollScreen() {
         >
           <Label style={{ color: '#fff', fontFamily: theme.fontFamily.sansSemiBold }}>For you</Label>
         </View>
-        <PressableScale onPress={openSaved} style={{ padding: 8 }}>
+        <IconTip label="Saved" onPress={openSaved} style={{ padding: 8 }}>
           <Bookmark size={26} color="#fff" fill={showSaved ? '#fff' : 'transparent'} />
-        </PressableScale>
+        </IconTip>
       </View>
 
       {showSaved ? (

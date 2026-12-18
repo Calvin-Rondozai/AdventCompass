@@ -444,7 +444,7 @@ export default function SabbathSchoolScreen() {
                   <PressableScale onPress={() => handleDelete(row.id, row.title)} style={{ padding: theme.spacing.xs }}>
                     <Trash2 size={18} color={theme.colors.danger} strokeWidth={1.75} />
                   </PressableScale>
-                  <ChevronRight size={16} color={theme.colors.textFaint} />
+                  <ChevronRight size={16} color={theme.colors.primary} />
                 </View>
               </PressableScale>
             );
@@ -468,7 +468,7 @@ export default function SabbathSchoolScreen() {
                   <PressableScale onPress={() => handleDeletePdfLesson(lesson)} style={{ padding: theme.spacing.xs }}>
                     <Trash2 size={18} color={theme.colors.danger} strokeWidth={1.75} />
                   </PressableScale>
-                  <ChevronRight size={16} color={theme.colors.textFaint} />
+                  <ChevronRight size={16} color={theme.colors.primary} />
                 </View>
               </PressableScale>
             );
