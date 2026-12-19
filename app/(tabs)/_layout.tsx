@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import { Tabs, usePathname, router } from 'expo-router';
+import { Tabs, usePathname, useSegments, router } from 'expo-router';
 import { BookOpen, Home, MoreHorizontal, Music, Notes } from '@/components/ui/Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -13,8 +13,9 @@ export default function TabsLayout() {
   const theme = useTheme();
   const { visible: scrollVisible, setVisible: setScrollVisible } = useTabBarVisibility();
   const pathname = usePathname();
+  const segments = useSegments();
   const insets = useSafeAreaInsets();
-  const visible = isTabBarShown(pathname, scrollVisible);
+  const visible = isTabBarShown(pathname, scrollVisible, segments as string[]);
 
   const resetToRoot = (path: string) => ({
     tabPress: (e: { preventDefault: () => void }) => {

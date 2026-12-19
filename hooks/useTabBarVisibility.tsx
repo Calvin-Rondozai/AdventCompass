@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import { usePathname, useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type TabBarVisibility = { visible: boolean; setVisible: (visible: boolean) => void };
@@ -19,17 +20,35 @@ export function useTabBarVisibility(): TabBarVisibility {
   return ctx;
 }
 
-export function isReaderTabBarPath(pathname: string) {
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts[0] === 'bible' && parts.length >= 3) return true;
-  if (parts[0] === 'hymnal' && parts.length >= 3) return true;
-  return false;
-}
+const TAB_ROOTS = new Set(['/', '/bible', '/hymnal', '/notes', '/more']);
 
-export function isTabBarShown(pathname: string, scrollVisible: boolean) {
-  if (pathname.startsWith('/more') && pathname !== '/more') return false;
-  if (isReaderTabBarPath(pathname)) return scrollVisible;
-  return true;
+export function isTabBarShown(pathname: string, _scrollVisible?: boolean, routeSegments?: string[]) {
+  const parts = (routeSegments ?? []).filter((s) => !s.startsWith('('));
+  if (parts.length) {
+    const root = parts[0] === 'index' ? '' : parts[0];
+    if (root === 'bible') {
+      if (parts.length <= 1) return true;
+      if (parts.length >= 3) return false;
+      return parts[1] !== 'search' && parts[1] !== 'bookmarks';
+    }
+    if (root === 'hymnal') return parts.length <= 2;
+    return parts.length <= 1;
+  }
+
+  const path = pathname.replace(/\/+$/, '') || '/';
+  if (TAB_ROOTS.has(path)) return true;
+  // Hymn book list (/hymnal/english) keeps the tab bar; an opened hymn does not.
+  if (path.startsWith('/hymnal/')) {
+    const segments = path.split('/').filter(Boolean);
+    return segments.length <= 2;
+  }
+  if (path.startsWith('/bible/')) {
+    const segs = path.split('/').filter(Boolean);
+    if (segs.length >= 3) return false;
+    if (segs[1] === 'search' || segs[1] === 'bookmarks') return false;
+    return true;
+  }
+  return false;
 }
 
 // Extra list padding so the last row can scroll above the docked tab bar.
@@ -37,6 +56,10 @@ export const FLOATING_TAB_SCROLL_PADDING = 96;
 
 export function useFabBottom(): number {
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  const segments = useSegments();
+  const { visible: scrollVisible } = useTabBarVisibility();
+  if (!isTabBarShown(pathname, scrollVisible, segments as string[])) return insets.bottom + 16;
   return 56 + insets.bottom + 16;
 }
 

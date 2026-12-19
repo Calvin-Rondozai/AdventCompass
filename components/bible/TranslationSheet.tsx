@@ -6,7 +6,7 @@ import { Check } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 import { BIBLE_TRANSLATIONS } from '@/database/translations';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { Body, Heading } from '@/components/ui/Typography';
+import { Body } from '@/components/ui/Typography';
 
 export type SheetAnchor = { x: number; y: number; width: number; height: number };
 
@@ -44,11 +44,11 @@ export function TranslationSheet({ visible, selected, onSelect, onClose, anchor 
         <MotiView
           from={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ type: 'timing', duration: 180 }}
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(15, 18, 28, 0.45)' }]}
+          transition={{ type: 'timing', duration: 160 }}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(15, 18, 28, 0.4)' }]}
         />
       </Pressable>
-      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 28 }}>
+      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 40 }}>
         <MotiView
           from={{
             opacity: 0.9,
@@ -60,17 +60,11 @@ export function TranslationSheet({ visible, selected, onSelect, onClose, anchor 
           transition={{ type: 'spring', damping: 16, stiffness: 240, mass: 0.7 }}
           style={{
             backgroundColor: theme.colors.surface,
-            borderRadius: 18,
-            paddingTop: theme.spacing.lg,
-            paddingBottom: theme.spacing.md,
+            borderRadius: 14,
             overflow: 'hidden',
             ...theme.shadow.floating,
           }}
         >
-          <Heading style={{ fontSize: theme.fontSize.lg, textAlign: 'center', marginBottom: 4 }}>Bible Version</Heading>
-          <Body style={{ textAlign: 'center', color: theme.colors.textMuted, marginBottom: theme.spacing.sm }}>
-            Choose a translation
-          </Body>
           {BIBLE_TRANSLATIONS.map((item, index) => {
             const isSelected = item.code === selected;
             return (
@@ -86,29 +80,27 @@ export function TranslationSheet({ visible, selected, onSelect, onClose, anchor 
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    paddingVertical: 14,
-                    paddingHorizontal: theme.spacing.lg,
-                    borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
-                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
                     borderColor: theme.colors.border,
                     backgroundColor: isSelected ? theme.colors.primarySoft : 'transparent',
-                    gap: theme.spacing.sm,
+                    gap: 10,
                   }}
                 >
-                  <View style={{ width: 22, alignItems: 'center' }}>
-                    {isSelected ? <Check size={18} color={theme.colors.primary} /> : null}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Body
-                      style={{
-                        fontFamily: theme.fontFamily.sansSemiBold,
-                        color: isSelected ? theme.colors.primary : theme.colors.text,
-                      }}
-                    >
-                      {item.code}
-                    </Body>
-                    <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>{item.name}</Body>
-                  </View>
+                  <Body
+                    style={{
+                      width: 40,
+                      fontFamily: theme.fontFamily.sansSemiBold,
+                      color: isSelected ? theme.colors.primary : theme.colors.text,
+                    }}
+                  >
+                    {item.code}
+                  </Body>
+                  <Body style={{ flex: 1, color: theme.colors.textMuted, fontSize: theme.fontSize.sm }} numberOfLines={2}>
+                    {item.name}
+                  </Body>
+                  {isSelected ? <Check size={16} color={theme.colors.primary} /> : null}
                 </View>
               </PressableScale>
             );

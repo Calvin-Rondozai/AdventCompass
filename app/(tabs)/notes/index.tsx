@@ -1,35 +1,32 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Image, Modal, Pressable, SectionList, ScrollView, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { Image, Modal, Pressable, SectionList, TextInput, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Grid3x3, ListChecks, NotebookPen, Pin, Plus, Search as SearchIcon, Archive, Trash2 } from '@/components/ui/Icon';
+import { MotiView } from 'moti';
+import {
+  Archive,
+  MoreVertical,
+  NotebookPen,
+  Pin,
+  Search as SearchIcon,
+  Trash2,
+  X,
+} from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { getKv, setKv } from '@/database/kv';
-import {
-  deleteNote,
-  getNotes,
-  Note,
-  NOTE_CATEGORIES,
-  NoteCategory,
-  toggleNoteArchived,
-  toggleNotePinned,
-} from '@/database/notes';
+import { deleteNote, getNotes, Note, toggleNoteArchived, toggleNotePinned } from '@/database/notes';
 import { HIGHLIGHT_HEX } from '@/database/highlights';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { MorphFab } from '@/components/ui/MorphFab';
 import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
-const VIEW_MODE_KEY = 'notes_view_mode';
-
 function dayKey(date: Date): number {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-// Apple Notes-style date grouping: Today / Yesterday / Previous 7 Days / Earlier.
 function groupByDate(notes: Note[]): { title: string; data: Note[] }[] {
   const today = dayKey(new Date());
   const yesterday = today - 86400000;
@@ -47,37 +44,21 @@ function groupByDate(notes: Note[]): { title: string; data: Note[] }[] {
     .map(([title, data]) => ({ title, data }));
 }
 
-function chunkPairs(notes: Note[]): Note[][] {
-  const rows: Note[][] = [];
-  for (let i = 0; i < notes.length; i += 2) rows.push(notes.slice(i, i + 2));
-  return rows;
-}
-
 export default function NotesListScreen() {
   const theme = useTheme();
   const db = useSQLiteContext();
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<NoteCategory | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   const [menuNote, setMenuNote] = useState<Note | null>(null);
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
-  useEffect(() => {
-    getKv(db, VIEW_MODE_KEY).then((v) => {
-      if (v === 'grid' || v === 'list') setViewMode(v);
-    });
-  }, [db]);
-
-  const toggleViewMode = () => {
-    const next = viewMode === 'list' ? 'grid' : 'list';
-    setViewMode(next);
-    setKv(db, VIEW_MODE_KEY, next).catch(() => {});
-  };
 
   const refresh = useCallback(() => {
-    getNotes(db, { search, category: category ?? undefined, archived: showArchived }).then(setNotes);
-  }, [db, search, category, showArchived]);
+    getNotes(db, { search, archived: showArchived }).then(setNotes);
+  }, [db, search, showArchived]);
 
   useFocusEffect(
     useCallback(() => {
@@ -89,29 +70,37 @@ export default function NotesListScreen() {
     navigation.setOptions({
       headerRight: () => (
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-          <PressableScale onPress={toggleViewMode} style={{ padding: theme.spacing.xs }}>
-            {viewMode === 'list' ? (
-              <Grid3x3 size={20} color={theme.colors.text} strokeWidth={1.75} />
+          <PressableScale
+            onPress={() => {
+              if (searchOpen) {
+                setSearch('');
+                setSearchOpen(false);
+              } else {
+                setSearchOpen(true);
+              }
+            }}
+            style={{ padding: theme.spacing.xs }}
+          >
+            {searchOpen ? (
+              <X size={22} color={theme.colors.text} />
             ) : (
-              <ListChecks size={20} color={theme.colors.text} strokeWidth={1.75} />
+              <SearchIcon size={22} color={theme.colors.text} strokeWidth={1.75} />
             )}
           </PressableScale>
-          <PressableScale onPress={() => setShowArchived((v) => !v)} style={{ padding: theme.spacing.xs }}>
-            <Archive size={20} color={showArchived ? theme.colors.primary : theme.colors.text} strokeWidth={1.75} />
+          <PressableScale onPress={() => setHeaderMenuOpen(true)} style={{ padding: theme.spacing.xs }}>
+            <MoreVertical size={22} color={theme.colors.text} strokeWidth={1.75} />
           </PressableScale>
         </View>
       ),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigation, theme, showArchived, viewMode]);
+  }, [navigation, theme, searchOpen]);
 
   const pinned = useMemo(() => notes.filter((n) => n.pinned), [notes]);
   const unpinned = useMemo(() => notes.filter((n) => !n.pinned), [notes]);
   const sections = useMemo(() => {
     const dateSections = groupByDate(unpinned);
-    const raw = pinned.length ? [{ title: 'Pinned', data: pinned }, ...dateSections] : dateSections;
-    return viewMode === 'grid' ? raw.map((s) => ({ title: s.title, data: chunkPairs(s.data) })) : raw;
-  }, [pinned, unpinned, viewMode]);
+    return pinned.length ? [{ title: 'Pinned', data: pinned }, ...dateSections] : dateSections;
+  }, [pinned, unpinned]);
 
   const handlePin = async (note: Note) => {
     await toggleNotePinned(db, note.id);
@@ -126,14 +115,13 @@ export default function NotesListScreen() {
     refresh();
   };
 
-  const renderCard = (item: Note, style?: object) => {
+  const renderCard = (item: Note) => {
     const cardBg = item.color ? HIGHLIGHT_HEX[theme.scheme][item.color] : theme.colors.surface;
     const card = (
       <PressableScale
         onPress={() => router.push({ pathname: '/notes/[id]', params: { id: String(item.id) } })}
         onLongPress={() => setMenuNote(item)}
         scaleTo={0.99}
-        style={style}
       >
         <View
           style={{
@@ -147,32 +135,29 @@ export default function NotesListScreen() {
             <Image source={{ uri: item.image_uri }} style={{ width: '100%', height: 100 }} resizeMode="cover" />
           )}
           <View style={{ padding: theme.spacing.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-            {!!item.pinned && <Pin size={12} color={theme.colors.accent} fill={theme.colors.accent} style={{ marginRight: 6 }} />}
-            <Body style={{ flex: 1, fontFamily: theme.fontFamily.sansSemiBold }} numberOfLines={1}>
-              {item.title || 'Untitled'}
-            </Body>
-          </View>
-          {!!item.content && (
-            <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }} numberOfLines={viewMode === 'grid' ? 4 : 2}>
-              {item.content}
-            </Body>
-          )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: theme.spacing.xs, gap: theme.spacing.xs }}>
-            <Label numberOfLines={1}>{NOTE_CATEGORIES.find((c) => c.key === item.category)?.label ?? item.category}</Label>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+              {!!item.pinned && (
+                <Pin size={12} color={theme.colors.accent} fill={theme.colors.accent} style={{ marginRight: 6 }} />
+              )}
+              <Body style={{ flex: 1, fontFamily: theme.fontFamily.sansSemiBold }} numberOfLines={1}>
+                {item.title || 'Untitled'}
+              </Body>
+            </View>
+            {!!item.content && (
+              <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }} numberOfLines={2}>
+                {item.content}
+              </Body>
+            )}
             {!!item.linked_verse && (
-              <Label style={{ color: theme.colors.primary }} numberOfLines={1}>
-                · {item.linked_verse}
+              <Label style={{ color: theme.colors.primary, marginTop: theme.spacing.xs }} numberOfLines={1}>
+                {item.linked_verse}
               </Label>
             )}
-          </View>
           </View>
         </View>
       </PressableScale>
     );
 
-    // Swipe-to-pin/delete only makes sense at full row width; grid cards rely on long-press.
-    if (viewMode === 'grid') return card;
     return (
       <Swipeable
         renderRightActions={() => (
@@ -189,8 +174,14 @@ export default function NotesListScreen() {
                   marginLeft: theme.spacing.xs,
                 }}
               >
-                <Pin size={18} color={theme.colors.onAccent ?? '#fff'} fill={item.pinned ? theme.colors.onAccent ?? '#fff' : 'transparent'} />
-                <Label style={{ color: theme.colors.onAccent ?? '#fff', marginTop: 2 }}>{item.pinned ? 'Unpin' : 'Pin'}</Label>
+                <Pin
+                  size={18}
+                  color={theme.colors.onAccent ?? '#fff'}
+                  fill={item.pinned ? theme.colors.onAccent ?? '#fff' : 'transparent'}
+                />
+                <Label style={{ color: theme.colors.onAccent ?? '#fff', marginTop: 2 }}>
+                  {item.pinned ? 'Unpin' : 'Pin'}
+                </Label>
               </View>
             </PressableScale>
             <PressableScale onPress={() => handleDelete(item)}>
@@ -217,85 +208,65 @@ export default function NotesListScreen() {
     );
   };
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
-      <View style={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.sm, gap: theme.spacing.sm }}>
-        <View
+  const menuItem = (icon: React.ReactNode, label: string, onPress: () => void, danger?: boolean) => (
+    <PressableScale onPress={onPress} scaleTo={0.99}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
+        {icon}
+        <Body
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: theme.colors.surface,
-            borderRadius: theme.radius.lg,
-            paddingHorizontal: theme.spacing.sm,
-            ...theme.shadow.subtle,
+            marginLeft: theme.spacing.sm,
+            fontFamily: theme.fontFamily.sansMedium,
+            color: danger ? theme.colors.danger : theme.colors.text,
           }}
         >
-          <SearchIcon size={18} color={theme.colors.textFaint} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search notes"
-            placeholderTextColor={theme.colors.textFaint}
-            style={{
-              flex: 1,
-              padding: theme.spacing.sm,
-              color: theme.colors.text,
-              fontFamily: theme.fontFamily.sansRegular,
-              fontSize: theme.fontSize.base,
-            }}
-          />
-        </View>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm }}>
-          <PressableScale onPress={() => setCategory(null)} scaleTo={0.96}>
-            <View
-              style={{
-                paddingVertical: theme.spacing.xs + 2,
-                paddingHorizontal: theme.spacing.sm + 2,
-                borderRadius: theme.radius.pill,
-                backgroundColor: category === null ? theme.colors.primary : theme.colors.surfaceMuted,
-              }}
-            >
-              <Body
-                style={{
-                  fontSize: theme.fontSize.sm,
-                  color: category === null ? theme.colors.onPrimary : theme.colors.textMuted,
-                  fontFamily: theme.fontFamily.sansMedium,
-                }}
-              >
-                All
-              </Body>
-            </View>
-          </PressableScale>
-          {NOTE_CATEGORIES.map((c) => (
-            <PressableScale key={c.key} onPress={() => setCategory(c.key)} scaleTo={0.96}>
-              <View
-                style={{
-                  paddingVertical: theme.spacing.xs + 2,
-                  paddingHorizontal: theme.spacing.sm + 2,
-                  borderRadius: theme.radius.pill,
-                  backgroundColor: category === c.key ? theme.colors.primary : theme.colors.surfaceMuted,
-                }}
-              >
-                <Body
-                  style={{
-                    fontSize: theme.fontSize.sm,
-                    color: category === c.key ? theme.colors.onPrimary : theme.colors.textMuted,
-                    fontFamily: theme.fontFamily.sansMedium,
-                  }}
-                >
-                  {c.label}
-                </Body>
-              </View>
-            </PressableScale>
-          ))}
-        </ScrollView>
+          {label}
+        </Body>
       </View>
+    </PressableScale>
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+      {searchOpen ? (
+        <MotiView
+          from={{ opacity: 0, translateY: -8, height: 0 }}
+          animate={{ opacity: 1, translateY: 0, height: 56 }}
+          transition={{ type: 'timing', duration: 220 }}
+          style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, overflow: 'hidden' }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: theme.colors.surface,
+              borderRadius: theme.radius.lg,
+              paddingHorizontal: theme.spacing.sm,
+              ...theme.shadow.subtle,
+            }}
+          >
+            <SearchIcon size={18} color={theme.colors.textFaint} />
+            <TextInput
+              autoFocus
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search notes"
+              placeholderTextColor={theme.colors.textFaint}
+              style={{
+                flex: 1,
+                padding: theme.spacing.sm,
+                color: theme.colors.text,
+                fontFamily: theme.fontFamily.sansRegular,
+                fontSize: theme.fontSize.base,
+              }}
+            />
+          </View>
+        </MotiView>
+      ) : null}
 
       <SectionList
-        sections={sections as { title: string; data: any[] }[]}
-        keyExtractor={(item, index) => (Array.isArray(item) ? item.map((n) => n.id).join('-') || `row-${index}` : String(item.id))}
-        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: 0, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
+        sections={sections}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
         stickySectionHeadersEnabled={false}
         ListEmptyComponent={
           <View style={{ alignItems: 'center', marginTop: theme.spacing.xxl, gap: theme.spacing.sm }}>
@@ -315,26 +286,43 @@ export default function NotesListScreen() {
             {section.title}
           </Label>
         )}
-        renderItem={({ item }) =>
-          viewMode === 'grid' ? (
-            <View style={{ flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.sm }}>
-              {(item as Note[]).map((note) => (
-                <View key={note.id} style={{ flex: 1 }}>
-                  {renderCard(note)}
-                </View>
-              ))}
-              {(item as Note[]).length === 1 && <View style={{ flex: 1 }} />}
-            </View>
-          ) : (
-            <View style={{ marginBottom: theme.spacing.sm }}>{renderCard(item as Note)}</View>
-          )
-        }
+        renderItem={({ item }) => <View style={{ marginBottom: theme.spacing.sm }}>{renderCard(item)}</View>}
       />
 
       <MorphFab onAction={() => router.push({ pathname: '/notes/[id]', params: { id: 'new' } })} />
 
+      <Modal visible={headerMenuOpen} transparent animationType="fade" onRequestClose={() => setHeaderMenuOpen(false)}>
+        <Pressable style={{ flex: 1 }} onPress={() => setHeaderMenuOpen(false)}>
+          <View
+            style={{
+              position: 'absolute',
+              top: insets.top + 44,
+              right: theme.spacing.md,
+              minWidth: 200,
+              backgroundColor: theme.colors.surfaceElevated ?? theme.colors.surface,
+              borderRadius: theme.radius.lg,
+              paddingVertical: theme.spacing.xs,
+              ...theme.shadow.floating,
+            }}
+          >
+            {menuItem(
+              <Archive
+                size={20}
+                color={showArchived ? theme.colors.primary : theme.colors.text}
+                strokeWidth={1.75}
+              />,
+              showArchived ? 'Show notes' : 'Archive',
+              () => {
+                setShowArchived((v) => !v);
+                setHeaderMenuOpen(false);
+              }
+            )}
+          </View>
+        </Pressable>
+      </Modal>
+
       <Modal visible={!!menuNote} transparent animationType="fade" onRequestClose={() => setMenuNote(null)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={() => setMenuNote(null)}>
+        <Pressable style={{ flex: 1 }} onPress={() => setMenuNote(null)}>
           <Pressable
             style={{
               marginTop: 'auto',
@@ -348,53 +336,36 @@ export default function NotesListScreen() {
           >
             {menuNote && (
               <>
-                <PressableScale
-                  onPress={() => {
+                {menuItem(
+                  <Pin
+                    size={20}
+                    color={menuNote.pinned ? theme.colors.accent : theme.colors.text}
+                    fill={menuNote.pinned ? theme.colors.accent : 'transparent'}
+                    strokeWidth={1.75}
+                  />,
+                  menuNote.pinned ? 'Unpin' : 'Pin',
+                  () => {
                     handlePin(menuNote);
                     setMenuNote(null);
-                  }}
-                  scaleTo={0.99}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
-                    <Pin
-                      size={20}
-                      color={menuNote.pinned ? theme.colors.accent : theme.colors.text}
-                      fill={menuNote.pinned ? theme.colors.accent : 'transparent'}
-                      strokeWidth={1.75}
-                    />
-                    <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium }}>
-                      {menuNote.pinned ? 'Unpin' : 'Pin'}
-                    </Body>
-                  </View>
-                </PressableScale>
-                <PressableScale
-                  onPress={() => {
+                  }
+                )}
+                {menuItem(
+                  <Archive size={20} color={theme.colors.text} strokeWidth={1.75} />,
+                  menuNote.archived ? 'Unarchive' : 'Archive',
+                  () => {
                     handleArchive(menuNote);
                     setMenuNote(null);
-                  }}
-                  scaleTo={0.99}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
-                    <Archive size={20} color={theme.colors.text} strokeWidth={1.75} />
-                    <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium }}>
-                      {menuNote.archived ? 'Unarchive' : 'Archive'}
-                    </Body>
-                  </View>
-                </PressableScale>
-                <PressableScale
-                  onPress={() => {
+                  }
+                )}
+                {menuItem(
+                  <Trash2 size={20} color={theme.colors.danger} strokeWidth={1.75} />,
+                  'Delete',
+                  () => {
                     handleDelete(menuNote);
                     setMenuNote(null);
-                  }}
-                  scaleTo={0.99}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
-                    <Trash2 size={20} color={theme.colors.danger} strokeWidth={1.75} />
-                    <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium, color: theme.colors.danger }}>
-                      Delete
-                    </Body>
-                  </View>
-                </PressableScale>
+                  },
+                  true
+                )}
               </>
             )}
           </Pressable>

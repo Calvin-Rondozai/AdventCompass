@@ -107,6 +107,7 @@ export const Minus = makeIcon('remove');
 export const Monitor = makeIcon('desktop');
 export const Moon = makeIcon('moon');
 export const MoreHorizontal = makeIcon('ellipsis-horizontal');
+export const MoreVertical = makeIcon('ellipsis-vertical');
 export const Music = makeIcon('musical-notes');
 export const SheetMusic = makeIcon('musical-notes-outline');
 export const Palette = makeIcon('color-palette');

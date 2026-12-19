@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { BookOpen, Dumbbell, Droplets, HeartHandshake, Minus, Pencil, Plus } from '@/components/ui/Icon';
+import { Dumbbell, Droplets, HeartHandshake, Minus, Pencil, Plus } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import {
@@ -25,8 +25,7 @@ import { ProgressRing } from '@/components/ui/ProgressRing';
 import { WaterBottle } from '@/components/ui/WaterBottle';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
-const WEEK_HABITS: { type: HabitType; label: string; Icon: typeof BookOpen }[] = [
-  { type: 'bible_study', label: 'Bible Study', Icon: BookOpen },
+const WEEK_HABITS: { type: HabitType; label: string; Icon: typeof Dumbbell }[] = [
   { type: 'prayer', label: 'Prayer', Icon: HeartHandshake },
   { type: 'water', label: 'Water', Icon: Droplets },
   { type: 'exercise', label: 'Exercise', Icon: Dumbbell },
@@ -41,8 +40,7 @@ export default function HealthScreen() {
   const [waterGoal, setWaterGoalState] = useState(2000);
   const [exerciseMin, setExerciseMin] = useState(0);
   const [exerciseGoal, setExerciseGoalState] = useState(30);
-  const [week, setWeek] = useState<Record<HabitType, WeekDay[]>>({
-    bible_study: [],
+  const [week, setWeek] = useState<Partial<Record<HabitType, WeekDay[]>>>({
     prayer: [],
     water: [],
     exercise: [],
@@ -51,17 +49,16 @@ export default function HealthScreen() {
   const [goalInput, setGoalInput] = useState('');
 
   const refresh = useCallback(async () => {
-    const [wGoal, eGoal, bibleWeek, prayerWeek, waterWeek, exerciseWeek] = await Promise.all([
+    const [wGoal, eGoal, prayerWeek, waterWeek, exerciseWeek] = await Promise.all([
       getWaterGoal(db),
       getExerciseGoal(db),
-      getWeekCompletion(db, 'bible_study'),
       getWeekCompletion(db, 'prayer'),
       getWeekCompletion(db, 'water'),
       getWeekCompletion(db, 'exercise'),
     ]);
     setWaterGoalState(wGoal);
     setExerciseGoalState(eGoal);
-    setWeek({ bible_study: bibleWeek, prayer: prayerWeek, water: waterWeek, exercise: exerciseWeek });
+    setWeek({ prayer: prayerWeek, water: waterWeek, exercise: exerciseWeek });
 
     // getWeekCompletion only reports completion, not raw value — fetch today's raw values separately.
     const rows = await getHabitsForDate(db, date);
@@ -243,7 +240,7 @@ export default function HealthScreen() {
               <Body style={{ marginLeft: theme.spacing.xs, fontFamily: theme.fontFamily.sansSemiBold }}>{label}</Body>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              {week[type].map((day) => (
+              {(week[type] ?? []).map((day) => (
                 <View key={day.date} style={{ alignItems: 'center', gap: 4 }}>
                   <Label>{day.label}</Label>
                   <View

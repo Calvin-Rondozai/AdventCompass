@@ -1,9 +1,9 @@
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 export const CREATE_TABLES_SQL = `
 CREATE TABLE IF NOT EXISTS bible (
   id INTEGER PRIMARY KEY NOT NULL,
-  translation TEXT NOT NULL DEFAULT 'NHEB',
+  translation TEXT NOT NULL DEFAULT 'KJV',
   book TEXT NOT NULL,
   chapter INTEGER NOT NULL,
   verse INTEGER NOT NULL,

@@ -9,10 +9,8 @@ const INSERT_BATCH_SIZE = 400;
 // plain require() so its content lives in the APK as its own compressed file instead of being
 // baked into the JS bundle — and only actually read on the rare occasion this migration runs.
 const TRANSLATION_MODULES: Record<string, number> = {
-  NHEB: require('./bibleFull.NHEB.datjson'),
   KJV: require('./bibleFull.KJV.datjson'),
   ASV: require('./bibleFull.ASV.datjson'),
-  MKJV: require('./bibleFull.MKJV.datjson'),
   SNA: require('./bibleFull.SNA.datjson'),
 };
 

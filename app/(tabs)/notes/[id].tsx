@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Keyboard, Modal, Platform, Pressable, ScrollView, Switch, TextInput, ToastAndroid, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
   Bell,
-  Check,
   ImageIcon,
   ListChecks,
   Palette,
@@ -13,7 +12,7 @@ import {
   Archive,
   Trash2,
   Minus,
-  MoreHorizontal,
+  MoreVertical,
   Plus,
 } from '@/components/ui/Icon';
 
@@ -25,7 +24,6 @@ import {
   deleteNote,
   getNote,
   Note,
-  NOTE_CATEGORIES,
   NOTE_COLORS,
   NoteBlock,
   NoteCategory,
@@ -66,6 +64,7 @@ export default function NoteEditorScreen() {
   const theme = useTheme();
   const db = useSQLiteContext();
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id: string; linkedVerse?: string; category?: string; initialContent?: string }>();
   const isNew = params.id === 'new';
 
@@ -140,25 +139,26 @@ export default function NoteEditorScreen() {
     async (data: { title: string; category: NoteCategory; blocks: NoteBlock[]; color: HighlightColor | null }) => {
       if (existing) {
         await updateNote(db, existing.id, { ...data, title: data.title.trim() || 'Untitled' });
-      } else {
-        const id = await createNote(db, { ...data, title: data.title.trim() || 'Untitled', linked_verse: linkedVerse });
-        setExisting({
-          id,
-          title: data.title,
-          content: '',
-          category: data.category,
-          linked_verse: linkedVerse,
-          pinned: 0,
-          archived: 0,
-          reminder_time: null,
-          reminder_enabled: 0,
-          checklist: null,
-          color: data.color,
-          image_uri: null,
-          blocks: JSON.stringify(data.blocks),
-          created_date: new Date().toISOString(),
-        });
+        return existing.id;
       }
+      const id = await createNote(db, { ...data, title: data.title.trim() || 'Untitled', linked_verse: linkedVerse });
+      setExisting({
+        id,
+        title: data.title,
+        content: '',
+        category: data.category,
+        linked_verse: linkedVerse,
+        pinned: 0,
+        archived: 0,
+        reminder_time: null,
+        reminder_enabled: 0,
+        checklist: null,
+        color: data.color,
+        image_uri: null,
+        blocks: JSON.stringify(data.blocks),
+        created_date: new Date().toISOString(),
+      });
+      return id;
     },
     [db, existing, linkedVerse]
   );
@@ -182,58 +182,52 @@ export default function NoteEditorScreen() {
   latestRef.current = { title, category, blocks, color };
   const persistRef = useRef(persist);
   persistRef.current = persist;
-  // Set once handleSave or handleDelete has already settled this note's fate, so the
-  // unmount flush below doesn't redundantly re-persist data handleSave just saved, or
-  // write a no-op UPDATE against a row handleDelete just removed.
+  const reminderRef = useRef({ reminderEnabled, reminderHour, reminderMinute });
+  reminderRef.current = { reminderEnabled, reminderHour, reminderMinute };
+  // Set once handleDelete has already settled this note's fate, so the
+  // unmount flush below doesn't write against a row that was just removed.
   const finalizedRef = useRef(false);
+
+  const flushNote = useCallback(async (showFeedback: boolean) => {
+    if (finalizedRef.current) return;
+    const data = latestRef.current;
+    if (!data.title.trim() && !hasRealContent(data.blocks)) return;
+    finalizedRef.current = true;
+    clearTimeout(autosaveTimer.current);
+    const noteId = await persistRef.current(data);
+    const { reminderEnabled: on, reminderHour: hour, reminderMinute: minute } = reminderRef.current;
+    const reminderTime = `${pad(hour)}:${pad(minute)}`;
+    await setNoteReminder(db, noteId, on ? reminderTime : null, on);
+    if (data.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
+    if (on) {
+      if (notificationsAvailable) {
+        const granted = await ensureNotificationSetup(db);
+        if (granted) await scheduleNoteReminder(db, noteId, data.title.trim() || 'Untitled', reminderTime);
+      }
+    } else {
+      await cancelNoteReminder(db, noteId);
+    }
+    if (showFeedback && Platform.OS === 'android') {
+      ToastAndroid.show('Note saved', ToastAndroid.SHORT);
+    }
+  }, [db]);
+
+  const flushRef = useRef(flushNote);
+  flushRef.current = flushNote;
+
+  useEffect(() => {
+    const unsub = navigation.addListener('beforeRemove', () => {
+      void flushRef.current(true);
+    });
+    return unsub;
+  }, [navigation]);
+
   useEffect(() => {
     return () => {
       clearTimeout(autosaveTimer.current);
-      if (finalizedRef.current) return;
-      const data = latestRef.current;
-      if (data.title.trim() || hasRealContent(data.blocks)) {
-        persistRef.current(data);
-      }
+      void flushRef.current(false);
     };
   }, []);
-
-  // Reads title/category/blocks/color from latestRef rather than closing over that state
-  // directly, so handleSave's own identity doesn't change on every keystroke. It sits in
-  // the header's navigation.setOptions() useLayoutEffect deps below — before this,
-  // typing a single character rebuilt the header on every keystroke, the same class of
-  // bug found and fixed in the Read Aloud feature's header-rebuild-per-verse issue (see
-  // hooks/useReadAloud.ts).
-  const handleSave = useCallback(async () => {
-    clearTimeout(autosaveTimer.current);
-    finalizedRef.current = true;
-    const { title, category, blocks, color } = latestRef.current;
-    if (!title.trim() && !hasRealContent(blocks)) {
-      router.back();
-      return;
-    }
-    await persist({ title, category, blocks, color });
-    const noteId = existing?.id ?? null;
-    if (category === 'prayer' || existing?.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
-
-    if (noteId != null) {
-      const reminderTime = `${pad(reminderHour)}:${pad(reminderMinute)}`;
-      await setNoteReminder(db, noteId, reminderEnabled ? reminderTime : null, reminderEnabled);
-      if (reminderEnabled) {
-        if (!notificationsAvailable) {
-          showAlert(
-            'Development build required',
-            'Note reminders need a development build. This will work once the app is installed as a dev/standalone build.'
-          );
-        } else {
-          const granted = await ensureNotificationSetup(db);
-          if (granted) await scheduleNoteReminder(db, noteId, title.trim() || 'Untitled', reminderTime);
-        }
-      } else {
-        await cancelNoteReminder(db, noteId);
-      }
-    }
-    router.back();
-  }, [db, existing, persist, reminderEnabled, reminderHour, reminderMinute]);
 
   const handleDelete = useCallback(async () => {
     if (existing) {
@@ -256,6 +250,8 @@ export default function NoteEditorScreen() {
 
   const handleToggleArchive = useCallback(async () => {
     if (!existing) return;
+    finalizedRef.current = true;
+    await persistRef.current(latestRef.current);
     await toggleNoteArchived(db, existing.id);
     if (existing.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
     router.back();
@@ -356,27 +352,17 @@ export default function NoteEditorScreen() {
     navigation.setOptions({
       title: isNew && !existing ? 'New Note' : 'Note',
       headerRight: () => (
-        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-          <PressableScale onPress={() => setAddMenuVisible(true)} style={{ padding: theme.spacing.xs }}>
-            <Plus size={22} color={theme.colors.text} strokeWidth={2} />
-          </PressableScale>
-          {!!existing && (
-            <PressableScale onPress={() => setMenuVisible(true)} style={{ padding: theme.spacing.xs }}>
-              <MoreHorizontal size={22} color={theme.colors.text} strokeWidth={1.75} />
-            </PressableScale>
-          )}
-          <PressableScale onPress={handleSave} style={{ padding: theme.spacing.xs }}>
-            <Check size={22} color={theme.colors.primary} strokeWidth={2.25} />
-          </PressableScale>
-        </View>
+        <PressableScale onPress={() => setMenuVisible(true)} style={{ padding: theme.spacing.xs }}>
+          <MoreVertical size={22} color={theme.colors.text} strokeWidth={1.75} />
+        </PressableScale>
       ),
     });
-  }, [navigation, theme, isNew, existing, handleSave]);
+  }, [navigation, theme, isNew, existing]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: screenBg }} edges={[]}>
       <ScrollView
-        contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.lg + keyboardHeight, gap: theme.spacing.md }}
+        contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.lg + keyboardHeight + 72, gap: theme.spacing.md }}
         keyboardShouldPersistTaps="handled"
       >
         {!!linkedVerse && (
@@ -406,31 +392,6 @@ export default function NoteEditorScreen() {
             color: theme.colors.text,
           }}
         />
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm }}>
-          {NOTE_CATEGORIES.map((c) => (
-            <PressableScale key={c.key} onPress={() => setCategory(c.key)} scaleTo={0.96}>
-              <View
-                style={{
-                  paddingVertical: theme.spacing.xs + 2,
-                  paddingHorizontal: theme.spacing.sm + 2,
-                  borderRadius: theme.radius.pill,
-                  backgroundColor: category === c.key ? theme.colors.primary : theme.colors.surfaceMuted,
-                }}
-              >
-                <Body
-                  style={{
-                    fontSize: theme.fontSize.sm,
-                    color: category === c.key ? theme.colors.onPrimary : theme.colors.textMuted,
-                    fontFamily: theme.fontFamily.sansMedium,
-                  }}
-                >
-                  {c.label}
-                </Body>
-              </View>
-            </PressableScale>
-          ))}
-        </ScrollView>
 
         {reminderEnabled && (
           <View
@@ -481,81 +442,122 @@ export default function NoteEditorScreen() {
         ))}
       </ScrollView>
 
+      <PressableScale
+        onPress={() => setAddMenuVisible(true)}
+        style={{
+          position: 'absolute',
+          right: theme.spacing.lg,
+          bottom: Math.max(keyboardHeight, 0) + theme.spacing.lg,
+          width: 56,
+          height: 56,
+          borderRadius: 28,
+          backgroundColor: theme.colors.primary,
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 20,
+          ...theme.shadow.floating,
+        }}
+      >
+        <Plus size={24} color={theme.colors.onPrimary} strokeWidth={2.4} />
+      </PressableScale>
+
       <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={() => setMenuVisible(false)}>
-          <Pressable
+        <Pressable style={{ flex: 1 }} onPress={() => setMenuVisible(false)}>
+          <View
             style={{
-              marginTop: 'auto',
-              backgroundColor: theme.colors.background,
-              borderTopLeftRadius: theme.radius.xl,
-              borderTopRightRadius: theme.radius.xl,
-              padding: theme.spacing.lg,
-              paddingBottom: theme.spacing.xl,
-              gap: theme.spacing.xs,
+              position: 'absolute',
+              top: insets.top + 44,
+              right: theme.spacing.md,
+              minWidth: 220,
+              backgroundColor: theme.colors.surfaceElevated,
+              borderRadius: theme.radius.lg,
+              paddingVertical: theme.spacing.xs,
+              ...theme.shadow.floating,
             }}
           >
-            <PressableScale
-              onPress={() => {
-                setMenuVisible(false);
-                handleTogglePin();
-              }}
-              scaleTo={0.99}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
-                <Pin
-                  size={20}
-                  color={existing?.pinned ? theme.colors.accent : theme.colors.text}
-                  fill={existing?.pinned ? theme.colors.accent : 'transparent'}
-                  strokeWidth={1.75}
-                />
-                <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium }}>
-                  {existing?.pinned ? 'Unpin' : 'Pin'}
-                </Body>
-              </View>
-            </PressableScale>
-            <PressableScale
-              onPress={() => {
-                setMenuVisible(false);
-                handleToggleArchive();
-              }}
-              scaleTo={0.99}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
-                <Archive size={20} color={theme.colors.text} strokeWidth={1.75} />
-                <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium }}>
-                  {existing?.archived ? 'Unarchive' : 'Archive'}
-                </Body>
-              </View>
-            </PressableScale>
-            <PressableScale
-              onPress={() => {
-                setMenuVisible(false);
-                handleDelete();
-              }}
-              scaleTo={0.99}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
-                <Trash2 size={20} color={theme.colors.danger} strokeWidth={1.75} />
-                <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium, color: theme.colors.danger }}>
-                  Delete
-                </Body>
-              </View>
-            </PressableScale>
-          </Pressable>
+            {!!existing && (
+              <>
+                <PressableScale
+                  onPress={() => {
+                    setMenuVisible(false);
+                    handleTogglePin();
+                  }}
+                  scaleTo={0.99}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
+                    <Pin
+                      size={20}
+                      color={existing.pinned ? theme.colors.accent : theme.colors.text}
+                      fill={existing.pinned ? theme.colors.accent : 'transparent'}
+                      strokeWidth={1.75}
+                    />
+                    <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium }}>
+                      {existing.pinned ? 'Unpin' : 'Pin'}
+                    </Body>
+                  </View>
+                </PressableScale>
+                <PressableScale
+                  onPress={() => {
+                    setMenuVisible(false);
+                    handleToggleArchive();
+                  }}
+                  scaleTo={0.99}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
+                    <Archive size={20} color={theme.colors.text} strokeWidth={1.75} />
+                    <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium }}>
+                      {existing.archived ? 'Unarchive' : 'Archive'}
+                    </Body>
+                  </View>
+                </PressableScale>
+              </>
+            )}
+            {!reminderEnabled && (
+              <PressableScale
+                onPress={() => {
+                  setMenuVisible(false);
+                  setReminderEnabled(true);
+                }}
+                scaleTo={0.99}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
+                  <Bell size={20} color={theme.colors.text} strokeWidth={1.75} />
+                  <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium }}>Reminder</Body>
+                </View>
+              </PressableScale>
+            )}
+            {!!existing && (
+              <PressableScale
+                onPress={() => {
+                  setMenuVisible(false);
+                  handleDelete();
+                }}
+                scaleTo={0.99}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
+                  <Trash2 size={20} color={theme.colors.danger} strokeWidth={1.75} />
+                  <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium, color: theme.colors.danger }}>
+                    Delete
+                  </Body>
+                </View>
+              </PressableScale>
+            )}
+          </View>
         </Pressable>
       </Modal>
 
       <Modal visible={addMenuVisible} transparent animationType="fade" onRequestClose={() => setAddMenuVisible(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={() => setAddMenuVisible(false)}>
-          <Pressable
+        <Pressable style={{ flex: 1 }} onPress={() => setAddMenuVisible(false)}>
+          <View
             style={{
-              marginTop: 'auto',
-              backgroundColor: theme.colors.background,
-              borderTopLeftRadius: theme.radius.xl,
-              borderTopRightRadius: theme.radius.xl,
-              padding: theme.spacing.lg,
-              paddingBottom: theme.spacing.xl,
-              gap: theme.spacing.xs,
+              position: 'absolute',
+              right: theme.spacing.lg,
+              bottom: Math.max(keyboardHeight, 0) + 56 + theme.spacing.lg + 8,
+              minWidth: 240,
+              backgroundColor: theme.colors.surfaceElevated,
+              borderRadius: theme.radius.lg,
+              paddingVertical: theme.spacing.xs,
+              ...theme.shadow.floating,
             }}
           >
             <PressableScale
@@ -582,22 +584,7 @@ export default function NoteEditorScreen() {
                 <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium }}>Photo</Body>
               </View>
             </PressableScale>
-            {!reminderEnabled && (
-              <PressableScale
-                onPress={() => {
-                  setAddMenuVisible(false);
-                  setReminderEnabled(true);
-                }}
-                scaleTo={0.99}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md }}>
-                  <Bell size={20} color={theme.colors.text} strokeWidth={1.75} />
-                  <Body style={{ marginLeft: theme.spacing.sm, fontFamily: theme.fontFamily.sansMedium }}>Reminder</Body>
-                </View>
-              </PressableScale>
-            )}
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md, gap: theme.spacing.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.md, gap: theme.spacing.sm, flexWrap: 'wrap' }}>
               <Palette size={20} color={theme.colors.text} strokeWidth={1.75} />
               <Body style={{ fontFamily: theme.fontFamily.sansMedium, marginRight: theme.spacing.xs }}>Color</Body>
               <PressableScale onPress={() => setColor(null)} scaleTo={0.85}>
@@ -627,7 +614,7 @@ export default function NoteEditorScreen() {
                 </PressableScale>
               ))}
             </View>
-          </Pressable>
+          </View>
         </Pressable>
       </Modal>
     </SafeAreaView>

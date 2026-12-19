@@ -12,7 +12,7 @@ import { VersePopup, VerseRef } from '@/components/bible/VersePopup';
 import { HighlightColor } from '@/database/highlights';
 import { addWordHighlight, getWordHighlights, removeWordHighlight, WordHighlight } from '@/database/wordHighlights';
 import { PageLoader } from '@/components/ui/PageLoader';
-import { HighlightableText } from '@/components/reader/HighlightableText';
+import { HighlightableText, sliceByWordRange } from '@/components/reader/HighlightableText';
 import { HighlightActionBar } from '@/components/reader/HighlightActionBar';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
@@ -169,6 +169,7 @@ export default function ChildrensSermonScreen() {
       {pending && (
         <HighlightActionBar
           wordCount={pending.end - pending.start + 1}
+          selectedText={sliceByWordRange(paragraphs[pending.block] ?? '', pending.start, pending.end)}
           hasExistingHighlight={overlapping.length > 0}
           onPickColor={applyColor}
           onRemove={applyRemove}

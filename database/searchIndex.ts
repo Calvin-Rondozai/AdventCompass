@@ -56,7 +56,7 @@ export function resolveSourceLink(chunk: Pick<SearchChunk, 'source' | 'ref'>): S
 // already-in-the-app content that answers "what does this app teach about X" questions
 // better than a paraphrase assembled from scattered verse/commentary excerpts. An install
 // that already built a v4 index needs this rebuild to pick the new rows up at all.
-const INDEX_BUILT_KEY = 'search_index_built_v5';
+const INDEX_BUILT_KEY = 'search_index_built_v6';
 const INSERT_BATCH_SIZE = 400;
 const MIN_PARAGRAPH_LENGTH = 40;
 // Kept short — these get concatenated into the LLM prompt at answer time, and a
@@ -131,7 +131,7 @@ async function buildSearchIndex(db: SQLiteDatabase, onProgress?: (label: string)
 
     onProgress?.('Bible');
     const verses = await db.getAllAsync<{ book: string; chapter: number; verse: number; text: string }>(
-      "SELECT book, chapter, verse, text FROM bible WHERE translation = 'NHEB'"
+      "SELECT book, chapter, verse, text FROM bible WHERE translation = 'KJV'"
     );
     await insertBatched(
       db,

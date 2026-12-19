@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { getVerseFromPlan, getVerseOfDay, Verse } from '@/database/bible';
+import { getThemedDailyVerse, getVerseFromPlan, getVerseOfDay, Verse } from '@/database/bible';
 import { getActiveReadingPlanId } from '@/database/activeReadingPlan';
 import { findAnyPlan } from '@/database/customReadingPlans';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
@@ -14,19 +14,31 @@ export function useDailyVerse() {
   const { translation } = useBibleTranslation();
   const [verse, setVerse] = useState<Verse | null>(null);
 
+  const load = useCallback(async () => {
+    const now = new Date();
+    const themed = await getThemedDailyVerse(db, translation, now);
+    if (themed) return themed;
+    const planId = await getActiveReadingPlanId(db);
+    const plan = planId ? await findAnyPlan(db, planId) : undefined;
+    return plan ? getVerseFromPlan(db, translation, plan, now) : getVerseOfDay(db, translation, now);
+  }, [db, translation]);
+
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      (async () => {
-        const planId = await getActiveReadingPlanId(db);
-        const plan = planId ? await findAnyPlan(db, planId) : undefined;
-        const v = plan ? await getVerseFromPlan(db, translation, plan) : await getVerseOfDay(db, translation);
+      load().then((v) => {
         if (!cancelled) setVerse(v);
-      })();
+      });
+      const id = setInterval(() => {
+        load().then((v) => {
+          if (!cancelled) setVerse(v);
+        });
+      }, 60_000);
       return () => {
         cancelled = true;
+        clearInterval(id);
       };
-    }, [db, translation])
+    }, [load])
   );
 
   return verse;

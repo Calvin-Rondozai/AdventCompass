@@ -129,6 +129,11 @@ async function runMigration(db: SQLiteDatabase) {
 
   if (needsBibleRebuild) {
     await loadFullBible(db);
+  } else {
+    await db.runAsync("DELETE FROM bible WHERE translation IN ('NHEB', 'MKJV')");
+    await db.runAsync(
+      "UPDATE app_kv SET value = 'KJV' WHERE key = 'bible_translation' AND value IN ('NHEB', 'MKJV')"
+    );
   }
   await loadEgwBooksIfNeeded(db);
 

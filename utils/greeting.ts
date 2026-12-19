@@ -27,20 +27,21 @@ export function getTimeGreeting(date: Date = new Date()): string {
   }
 }
 
+export function isPreparationDayNow(date: Date = new Date()): boolean {
+  return date.getDay() === 5 && date.getHours() < 17;
+}
+
+export function isSabbathNow(date: Date = new Date()): boolean {
+  const day = date.getDay();
+  if (day === 5 && date.getHours() >= 17) return true;
+  if (day === 6 && date.getHours() < SATURDAY_SABBATH_END_HOUR) return true;
+  return false;
+}
+
 // Sabbath boundaries use the device's local clock only (no location permission).
 export function getGreeting(date: Date = new Date()): string {
-  const day = date.getDay(); // 0=Sunday .. 5=Friday, 6=Saturday
-
-  if (day === 5) {
-    // Preparation Day ends and Sabbath begins at a fixed 5pm.
-    return date.getHours() < 17 ? 'Happy Preparation Day' : 'Happy Sabbath';
-  }
-
-  if (day === 6) {
-    if (date.getHours() < SATURDAY_SABBATH_END_HOUR) return 'Happy Sabbath';
-    // Past evening Saturday — Sabbath has ended, fall through to the normal greeting.
-  }
-
+  if (isPreparationDayNow(date)) return 'Happy Preparation Day';
+  if (isSabbathNow(date)) return 'Happy Sabbath';
   return getTimeGreeting(date);
 }
 

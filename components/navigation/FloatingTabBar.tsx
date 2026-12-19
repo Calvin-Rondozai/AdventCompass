@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { usePathname } from 'expo-router';
+import { usePathname, useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
@@ -34,8 +34,9 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const segments = useSegments();
   const { visible: scrollVisible } = useTabBarVisibility();
-  const visible = isTabBarShown(pathname, scrollVisible);
+  const visible = isTabBarShown(pathname, scrollVisible, segments as string[]);
 
   const hideDistance = FLOATING_TAB_BAR_HEIGHT + insets.bottom + 12;
   const hidden = useSharedValue(visible ? 0 : 1);

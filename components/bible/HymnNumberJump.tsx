@@ -1,4 +1,4 @@
-import React, { forwardRef, useImperativeHandle, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { MotiView } from 'moti';
@@ -31,6 +31,16 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
   const [visible, setVisible] = useState(false);
   const [numberInput, setNumberInput] = useState('');
   const [error, setError] = useState(false);
+  const [idleFaded, setIdleFaded] = useState(false);
+
+  useEffect(() => {
+    if (!replaceNavigation || visible) {
+      setIdleFaded(false);
+      return;
+    }
+    const timer = setTimeout(() => setIdleFaded(true), 10_000);
+    return () => clearTimeout(timer);
+  }, [replaceNavigation, visible]);
 
   const close = () => {
     setVisible(false);
@@ -82,6 +92,7 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
           width: visible ? openWidth : FAB_SIZE,
           height: visible ? openHeight : FAB_SIZE,
           borderRadius: visible ? theme.radius.xl : FAB_SIZE / 2,
+          opacity: visible || !idleFaded ? 1 : 0.32,
         }}
         transition={{ type: 'spring', ...theme.motion.springSnappy }}
         style={{
@@ -95,12 +106,21 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
         }}
       >
         {!visible ? (
-          <PressableScale
-            onPress={() => setVisible(true)}
-            style={{ width: FAB_SIZE, height: FAB_SIZE, alignItems: 'center', justifyContent: 'center' }}
+          <MotiView
+            animate={{ opacity: idleFaded ? 0.32 : 1 }}
+            transition={{ type: 'timing', duration: 400 }}
+            style={{ width: FAB_SIZE, height: FAB_SIZE }}
           >
-            <Grid3x3 size={24} color={theme.colors.onAccent} strokeWidth={2.2} />
-          </PressableScale>
+            <PressableScale
+              onPress={() => {
+                setIdleFaded(false);
+                setVisible(true);
+              }}
+              style={{ width: FAB_SIZE, height: FAB_SIZE, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Grid3x3 size={24} color={theme.colors.onAccent} strokeWidth={2.2} />
+            </PressableScale>
+          </MotiView>
         ) : (
           <View style={{ flex: 1, padding: theme.spacing.md, gap: theme.spacing.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

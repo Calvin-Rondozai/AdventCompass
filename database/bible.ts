@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ReadingPlan } from './readingPlans';
+import { isPreparationDayNow, isSabbathNow } from '@/utils/greeting';
 
 export type Verse = { id: number; translation: string; book: string; chapter: number; verse: number; text: string };
 
@@ -16,6 +17,66 @@ function dayOfYear(date: Date): number {
 // everyone on a given day, stable if you reopen the app later that day).
 function scatter(seed: number, count: number): number {
   return (Math.imul(seed, 2654435761) >>> 0) % count;
+}
+
+type VerseRef = { book: string; chapter: number; verse: number };
+
+const SABBATH_VERSE_REFS: VerseRef[] = [
+  { book: 'Genesis', chapter: 2, verse: 3 },
+  { book: 'Exodus', chapter: 20, verse: 8 },
+  { book: 'Exodus', chapter: 20, verse: 11 },
+  { book: 'Exodus', chapter: 31, verse: 13 },
+  { book: 'Isaiah', chapter: 58, verse: 13 },
+  { book: 'Ezekiel', chapter: 20, verse: 12 },
+  { book: 'Psalms', chapter: 92, verse: 1 },
+  { book: 'Mark', chapter: 2, verse: 27 },
+  { book: 'Luke', chapter: 4, verse: 16 },
+  { book: 'Hebrews', chapter: 4, verse: 9 },
+];
+
+const PREPARATION_VERSE_REFS: VerseRef[] = [
+  { book: 'Exodus', chapter: 16, verse: 5 },
+  { book: 'Exodus', chapter: 16, verse: 23 },
+  { book: 'Exodus', chapter: 16, verse: 29 },
+  { book: 'Nehemiah', chapter: 13, verse: 19 },
+  { book: 'Luke', chapter: 23, verse: 54 },
+  { book: 'Mark', chapter: 15, verse: 42 },
+  { book: 'John', chapter: 19, verse: 31 },
+  { book: 'Matthew', chapter: 27, verse: 62 },
+];
+
+async function getVerseByRef(
+  db: SQLiteDatabase,
+  translation: string,
+  ref: VerseRef
+): Promise<Verse | null> {
+  return db.getFirstAsync<Verse>(
+    'SELECT * FROM bible WHERE translation = ? AND book = ? AND chapter = ? AND verse = ?',
+    translation,
+    ref.book,
+    ref.chapter,
+    ref.verse
+  );
+}
+
+export async function getThemedDailyVerse(
+  db: SQLiteDatabase,
+  translation: string,
+  date: Date = new Date()
+): Promise<Verse | null> {
+  const refs = isSabbathNow(date)
+    ? SABBATH_VERSE_REFS
+    : isPreparationDayNow(date)
+      ? PREPARATION_VERSE_REFS
+      : null;
+  if (!refs) return null;
+  const seed = date.getUTCFullYear() * 400 + dayOfYear(date);
+  const start = scatter(seed, refs.length);
+  for (let i = 0; i < refs.length; i++) {
+    const found = await getVerseByRef(db, translation, refs[(start + i) % refs.length]);
+    if (found) return found;
+  }
+  return null;
 }
 
 export async function getVerseOfDay(
