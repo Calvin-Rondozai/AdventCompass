@@ -58,8 +58,6 @@
       "expo-router",
       "expo-sqlite",
       "expo-audio",
-      "expo-video",
-      "expo-secure-store",
       "expo-font",
       "expo-file-system",
       [

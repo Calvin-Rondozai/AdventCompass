@@ -11,7 +11,7 @@ import { getLocalizedBookName } from '@/database/bookNames';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { SheetAnchor, TranslationSheet } from '@/components/bible/TranslationSheet';
-import { Body, Heading, Label } from '@/components/ui/Typography';
+import { Body, Label } from '@/components/ui/Typography';
 
 export type VerseRef = { book: string; chapter: number; verse: number; verseEnd?: number } | null;
 
