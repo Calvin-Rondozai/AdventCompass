@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { BarChart2, Bell, ChevronRight, FileText, HeartPulse, Moon, Monitor, ShieldCheck, Sun } from '@/components/ui/Icon';
 
 import { FontSizePreference, ThemePreference, useTheme } from '@/theme/ThemeProvider';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Label } from '@/components/ui/Typography';
 
@@ -75,6 +76,7 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
       <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}>
+        <AdaptiveContent>
         <Label style={{ marginLeft: 16, marginBottom: 8 }}>Display</Label>
         <Group>
           <View style={{ paddingHorizontal: theme.spacing.md, paddingTop: 14, paddingBottom: 10 }}>
@@ -203,6 +205,7 @@ export default function SettingsScreen() {
             <ChevronRight size={16} color={theme.colors.textFaint} />
           </GroupRow>
         </Group>
+        </AdaptiveContent>
       </ScrollView>
     </SafeAreaView>
   );

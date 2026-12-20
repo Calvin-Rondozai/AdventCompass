@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/ThemeProvider';
+import { TABLET_RAIL_MARGIN, TABLET_RAIL_WIDTH, useIsTablet } from '@/hooks/useBreakpoint';
 import { isTabBarShown, useTabBarVisibility } from '@/hooks/useTabBarVisibility';
 
 type TabBarRoute = { key: string; name: string };
@@ -35,10 +36,12 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const segments = useSegments();
+  const tablet = useIsTablet();
   const { visible: scrollVisible } = useTabBarVisibility();
-  const visible = isTabBarShown(pathname, scrollVisible, segments as string[]);
+  const visible = isTabBarShown(pathname, scrollVisible, segments as string[], tablet);
 
-  const hideDistance = FLOATING_TAB_BAR_HEIGHT + insets.bottom + 12;
+  const hidePhone = FLOATING_TAB_BAR_HEIGHT + insets.bottom + 12;
+  const hideTablet = TABLET_RAIL_WIDTH + TABLET_RAIL_MARGIN + insets.left + 24;
   const hidden = useSharedValue(visible ? 0 : 1);
 
   useEffect(() => {
@@ -50,9 +53,117 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
     });
   }, [visible, hidden]);
 
-  const barStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: hidden.value * hideDistance }],
+  const phoneStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: hidden.value * hidePhone }],
   }));
+  const tabletStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: hidden.value * -hideTablet }],
+  }));
+
+  const items = state.routes.map((route, index) => {
+    if (route.name === 'bible-scroll') return null;
+    const { options } = descriptors[route.key];
+    const focused = state.index === index;
+    const color = focused ? theme.colors.primary : theme.colors.textFaint;
+    const icon = options.tabBarIcon?.({ focused, color, size: focused ? 30 : 22 });
+    const label = options.title ?? route.name;
+
+    const onPress = () => {
+      const event = navigation.emit({
+        type: 'tabPress',
+        target: route.key,
+        canPreventDefault: true,
+      });
+      if (!focused && !event.defaultPrevented) {
+        navigation.navigate(route.name);
+      }
+    };
+
+    return (
+      <View
+        key={`${route.key}-${focused ? 'on' : 'off'}`}
+        collapsable={false}
+        style={
+          tablet
+            ? {
+                width: 60,
+                borderRadius: 18,
+                overflow: 'hidden',
+                backgroundColor: focused ? theme.colors.primarySoft : 'transparent',
+              }
+            : {
+                flex: focused ? 1.8 : 1,
+                height: 44,
+                marginHorizontal: 2,
+                borderRadius: 22,
+                overflow: 'hidden',
+                backgroundColor: focused ? theme.colors.primarySoft : 'transparent',
+              }
+        }
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={focused ? { selected: true } : {}}
+          accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+          onPress={onPress}
+          onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+          android_ripple={{ color: 'transparent' }}
+          style={{
+            flex: tablet ? undefined : 1,
+            flexDirection: tablet ? 'column' : 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: tablet ? 4 : focused ? 10 : 4,
+            paddingVertical: tablet ? 10 : 0,
+            gap: tablet ? 4 : 6,
+          }}
+        >
+          {icon}
+          {tablet || focused ? (
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: theme.fontFamily.sansSemiBold,
+                fontSize: tablet ? 11 : 13,
+                color,
+              }}
+            >
+              {label}
+            </Text>
+          ) : null}
+        </Pressable>
+      </View>
+    );
+  });
+
+  if (tablet) {
+    return (
+      <Animated.View
+        pointerEvents={visible ? 'auto' : 'none'}
+        style={[
+          {
+            position: 'absolute',
+            left: insets.left + TABLET_RAIL_MARGIN,
+            top: insets.top + 12,
+            bottom: insets.bottom + 12,
+            width: TABLET_RAIL_WIDTH,
+            borderRadius: 28,
+            backgroundColor: theme.colors.surface,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            paddingVertical: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            ...theme.shadow.floating,
+          },
+          tabletStyle,
+        ]}
+      >
+        {items}
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View
@@ -68,7 +179,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
           borderTopWidth: 1,
           borderTopColor: theme.colors.border,
         },
-        barStyle,
+        phoneStyle,
       ]}
     >
       <View
@@ -79,70 +190,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
           paddingHorizontal: 6,
         }}
       >
-        {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key];
-          const focused = state.index === index;
-          const color = focused ? theme.colors.primary : theme.colors.textFaint;
-          const icon = options.tabBarIcon?.({ focused, color, size: focused ? 30 : 22 });
-          const label = options.title ?? route.name;
-
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!focused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
-            }
-          };
-
-          return (
-            <View
-              key={`${route.key}-${focused ? 'on' : 'off'}`}
-              collapsable={false}
-              style={{
-                flex: focused ? 1.8 : 1,
-                height: 44,
-                marginHorizontal: 2,
-                borderRadius: 22,
-                overflow: 'hidden',
-                backgroundColor: focused ? theme.colors.primarySoft : 'transparent',
-              }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={focused ? { selected: true } : {}}
-                accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
-                onPress={onPress}
-                onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-                android_ripple={{ color: 'transparent' }}
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: focused ? 10 : 4,
-                  gap: 6,
-                }}
-              >
-                {icon}
-                {focused ? (
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      fontFamily: theme.fontFamily.sansSemiBold,
-                      fontSize: 13,
-                      color,
-                    }}
-                  >
-                    {label}
-                  </Text>
-                ) : null}
-              </Pressable>
-            </View>
-          );
-        })}
+        {items}
       </View>
     </Animated.View>
   );

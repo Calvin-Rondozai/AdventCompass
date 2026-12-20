@@ -23,6 +23,7 @@ import {
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body } from '@/components/ui/Typography';
 
@@ -42,7 +43,7 @@ const SECTIONS = [
   {
     key: 'tools',
     items: [
-      { href: '/more/bible-scroll', Icon: Flame, title: 'Bible Scroll' },
+      { href: '/bible-scroll', Icon: Flame, title: 'Bible Scroll' },
       { href: '/more/prayer', Icon: HeartHandshake, title: 'Prayer Journal' },
       { href: '/more/offertory', Icon: HandCoins, title: 'Offertory Reading' },
       { href: '/more/topical-verses', Icon: Heart, title: 'Topical Verses' },
@@ -67,6 +68,7 @@ export default function MoreMenuScreen() {
       <ScrollView
         contentContainerStyle={{ paddingVertical: theme.spacing.sm, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
       >
+        <AdaptiveContent>
         {SECTIONS.map((section, sectionIndex) => (
           <View key={section.key} style={{ marginTop: sectionIndex === 0 ? 0 : theme.spacing.lg }}>
             {section.items.map(({ href, Icon, title }) => (
@@ -89,6 +91,7 @@ export default function MoreMenuScreen() {
             ))}
           </View>
         ))}
+        </AdaptiveContent>
       </ScrollView>
     </SafeAreaView>
   );

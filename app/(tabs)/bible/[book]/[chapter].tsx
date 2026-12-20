@@ -32,6 +32,7 @@ import { SheetAnchor, TranslationSheet } from '@/components/bible/TranslationShe
 import { ReadAloudBar } from '@/components/reader/ReadAloudBar';
 import { VoiceSettingsSheet } from '@/components/reader/VoiceSettingsSheet';
 import { showAlert } from '@/components/ui/AppAlert';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { Body, Label } from '@/components/ui/Typography';
 
@@ -541,6 +542,7 @@ export default function ChapterReaderScreen() {
           scrollEventThrottle={scrollEventThrottle}
           showsVerticalScrollIndicator={false}
         >
+          <AdaptiveContent>
           {loading ? (
             <PageLoader />
           ) : compareTranslation ? (
@@ -679,6 +681,7 @@ export default function ChapterReaderScreen() {
               );
             })
           )}
+          </AdaptiveContent>
         </ScrollView>
       </GestureDetector>
 

@@ -14,6 +14,7 @@ import { AnimatedCard } from '@/components/ui/AnimatedCard';
 import { Body, Label } from '@/components/ui/Typography';
 import { SheetAnchor, TranslationSheet } from '@/components/bible/TranslationSheet';
 import { ReferencePicker } from '@/components/bible/ReferencePicker';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 
 export default function BibleBooksScreen() {
   const theme = useTheme();
@@ -53,6 +54,7 @@ export default function BibleBooksScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+      <AdaptiveContent style={{ flex: 1 }}>
       {loaded && position && (
         <View style={{ paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.xs }}>
           <PressableScale
@@ -86,6 +88,7 @@ export default function BibleBooksScreen() {
       )}
 
       <ReferencePicker />
+      </AdaptiveContent>
 
       <TranslationSheet
         visible={showVersionSheet}

@@ -20,6 +20,7 @@ import { deleteNote, getNotes, Note, toggleNoteArchived, toggleNotePinned } from
 import { HIGHLIGHT_HEX } from '@/database/highlights';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { MorphFab } from '@/components/ui/MorphFab';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
@@ -263,6 +264,7 @@ export default function NotesListScreen() {
         </MotiView>
       ) : null}
 
+      <AdaptiveContent style={{ flex: 1 }}>
       <SectionList
         sections={sections}
         keyExtractor={(item) => String(item.id)}
@@ -288,6 +290,7 @@ export default function NotesListScreen() {
         )}
         renderItem={({ item }) => <View style={{ marginBottom: theme.spacing.sm }}>{renderCard(item)}</View>}
       />
+      </AdaptiveContent>
 
       <MorphFab onAction={() => router.push({ pathname: '/notes/[id]', params: { id: 'new' } })} />
 

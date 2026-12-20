@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  BackHandler,
   FlatList,
   Pressable,
   Share,
@@ -107,9 +108,25 @@ export default function BibleScrollScreen() {
   const visibleSince = useRef(0);
   const shownHint = useRef(true);
 
+  const goHome = useCallback(() => {
+    router.navigate('/');
+  }, []);
+
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: false });
   }, [navigation]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showSaved) {
+        setShowSaved(false);
+        return true;
+      }
+      goHome();
+      return true;
+    });
+    return () => sub.remove();
+  }, [goHome, showSaved]);
 
   const flushDwell = useCallback(
     (card: ScrollCard | undefined) => {
@@ -220,6 +237,7 @@ export default function BibleScrollScreen() {
     const isLiked = liked.has(item.id);
     const isSaved = saved.has(item.id);
     const fontSize = item.text.length > 280 ? 22 : item.text.length > 160 ? 26 : 30;
+    const chromeBottom = insets.bottom + 36;
 
     return (
       <Pressable onPress={() => onCardPress(item)} style={{ height }}>
@@ -278,7 +296,7 @@ export default function BibleScrollScreen() {
             style={{
               position: 'absolute',
               right: 14,
-              bottom: insets.bottom + 36,
+              bottom: chromeBottom,
               alignItems: 'center',
               gap: 18,
             }}
@@ -336,7 +354,7 @@ export default function BibleScrollScreen() {
             style={{
               position: 'absolute',
               left: 24,
-              bottom: insets.bottom + 22,
+              bottom: chromeBottom,
               backgroundColor: 'rgba(0,0,0,0.28)',
               borderRadius: 999,
               paddingHorizontal: 12,
@@ -351,7 +369,7 @@ export default function BibleScrollScreen() {
               from={{ opacity: 0.2, translateY: 8 }}
               animate={{ opacity: 1, translateY: 0 }}
               transition={{ type: 'timing', duration: 900, loop: true }}
-              style={{ position: 'absolute', bottom: insets.bottom + 18, left: 0, right: 70, alignItems: 'center' }}
+              style={{ position: 'absolute', bottom: chromeBottom, left: 0, right: 70, alignItems: 'center' }}
             >
               <Label style={{ color: 'rgba(255,255,255,0.72)' }}>Swipe up for the next blessing</Label>
             </MotiView>
@@ -407,7 +425,7 @@ export default function BibleScrollScreen() {
           justifyContent: 'space-between',
         }}
       >
-        <IconTip label="Back" onPress={() => navigation.goBack()} style={{ padding: 8 }}>
+        <IconTip label="Back" onPress={goHome} style={{ padding: 8 }}>
           <ChevronLeft size={30} color="#fff" />
         </IconTip>
         <View

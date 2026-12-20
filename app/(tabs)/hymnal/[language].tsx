@@ -12,6 +12,7 @@ import { setKv } from '@/database/kv';
 import { HymnNumberJump } from '@/components/bible/HymnNumberJump';
 import { HymnalLanguageSheet, HymnalLanguageSheetHandle } from '@/components/hymnal/HymnalLanguageSheet';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { Body } from '@/components/ui/Typography';
 
@@ -132,6 +133,7 @@ export default function HymnalListScreen() {
         </View>
       )}
 
+      <AdaptiveContent style={{ flex: 1 }}>
       <FlatList
         data={filtered}
         keyExtractor={(h) => String(h.number)}
@@ -166,6 +168,7 @@ export default function HymnalListScreen() {
           );
         }}
       />
+      </AdaptiveContent>
 
       <HymnNumberJump language={lang} />
       <HymnalLanguageSheet ref={languageSheetRef} currentLanguage={lang} />

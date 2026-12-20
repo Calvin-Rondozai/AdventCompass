@@ -2,10 +2,6 @@
 3. Be able to download from github and make the download quick use fast protocole download as soon as the app is installed
 even if the is not openned for the first time.
 
-5
-7. Add Bible Scroll on the navbar
-8. Adaptability to the screen size
 
 
-12.
 

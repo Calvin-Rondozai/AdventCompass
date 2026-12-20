@@ -36,6 +36,8 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { WaterBottle } from '@/components/ui/WaterBottle';
 import { DashboardHeroArt } from '@/components/ui/DashboardHeroArt';
 import { ConfettiBurst } from '@/components/ui/ConfettiBurst';
+import { LiveFlameFab } from '@/components/ui/LiveFlameFab';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 import { Body, Heading, Label, ScriptureQuote } from '@/components/ui/Typography';
 import { AddScheduleItemSheet } from '@/components/ui/AddScheduleItemSheet';
 import { WeeklySummaryModal } from '@/components/ui/WeeklySummaryModal';
@@ -89,7 +91,7 @@ export default function HomeDashboard() {
         contentContainerStyle={{ paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
+        <AdaptiveContent style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.spacing.lg }}>
             <IconTip label="More" onPress={() => router.push('/more')}>
               <Menu size={22} color={theme.colors.text} strokeWidth={1.75} />
@@ -165,19 +167,6 @@ export default function HomeDashboard() {
               <Body style={{ color: theme.colors.textMuted }}>Loading today’s verse…</Body>
             )}
           </AnimatedCard>
-
-          <PressableScale onPress={() => router.push('/more/bible-scroll')} scaleTo={0.98}>
-            <AnimatedCard delay={90} style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Flame size={28} color={theme.colors.accent} strokeWidth={1.75} />
-              <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
-                <Label style={{ color: theme.colors.accent }}>Bible Scroll</Label>
-                <Body style={{ fontFamily: theme.fontFamily.sansSemiBold, marginTop: 2 }}>
-                  Swipe verses, promises & EGW quotes
-                </Body>
-              </View>
-              <ChevronRight size={18} color={theme.colors.textFaint} />
-            </AnimatedCard>
-          </PressableScale>
 
           {/* Chapter-a-Day */}
           <PressableScale
@@ -520,7 +509,7 @@ export default function HomeDashboard() {
               <ChevronRight size={18} color={theme.colors.textFaint} />
             </AnimatedCard>
           </PressableScale>
-        </View>
+        </AdaptiveContent>
       </ScrollView>
 
       <AddScheduleItemSheet
@@ -529,6 +518,7 @@ export default function HomeDashboard() {
         onAdd={(label, icon) => habits.addCustomScheduleItem(label, icon)}
       />
       <WeeklySummaryModal stats={habits.weeklySummary} onClose={habits.dismissWeeklySummary} />
+      <LiveFlameFab />
     </SafeAreaView>
   );
 }

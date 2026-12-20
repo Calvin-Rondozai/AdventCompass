@@ -4,6 +4,7 @@ import { Tabs, usePathname, useSegments, router } from 'expo-router';
 import { BookOpen, Home, MoreHorizontal, Music, Notes } from '@/components/ui/Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useIsTablet, useTabletRailInset } from '@/hooks/useBreakpoint';
 import { isTabBarShown, useTabBarVisibility } from '@/hooks/useTabBarVisibility';
 import { AnimatedTabIcon } from '@/components/navigation/AnimatedTabIcon';
 import { FLOATING_TAB_BAR_HEIGHT, FloatingTabBar } from '@/components/navigation/FloatingTabBar';
@@ -15,7 +16,9 @@ export default function TabsLayout() {
   const pathname = usePathname();
   const segments = useSegments();
   const insets = useSafeAreaInsets();
-  const visible = isTabBarShown(pathname, scrollVisible, segments as string[]);
+  const tablet = useIsTablet();
+  const railInset = useTabletRailInset();
+  const visible = isTabBarShown(pathname, scrollVisible, segments as string[], tablet);
 
   const resetToRoot = (path: string) => ({
     tabPress: (e: { preventDefault: () => void }) => {
@@ -28,13 +31,14 @@ export default function TabsLayout() {
     setScrollVisible(true);
   }, [pathname, setScrollVisible]);
 
-  const miniPlayerBottom = visible ? FLOATING_TAB_BAR_HEIGHT + insets.bottom : insets.bottom;
+  const miniPlayerBottom = tablet || !visible ? insets.bottom : FLOATING_TAB_BAR_HEIGHT + insets.bottom;
 
   return (
     <View style={{ flex: 1 }}>
       <Tabs
         initialRouteName="index"
         tabBar={(props) => <FloatingTabBar {...props} />}
+        sceneContainerStyle={tablet && visible ? { paddingLeft: railInset } : undefined}
         screenOptions={{
           headerShown: false,
           tabBarShowLabel: true,
@@ -42,6 +46,7 @@ export default function TabsLayout() {
           tabBarActiveTintColor: theme.colors.primary,
           tabBarInactiveTintColor: theme.colors.textFaint,
           tabBarStyle: { position: 'absolute', height: 0, borderTopWidth: 0, backgroundColor: 'transparent', elevation: 0 },
+          sceneStyle: tablet && visible ? { paddingLeft: railInset } : undefined,
         }}
       >
       <Tabs.Screen
@@ -74,6 +79,7 @@ export default function TabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen name="bible-scroll" options={{ href: null }} />
       <Tabs.Screen
         name="notes"
         listeners={resetToRoot('/notes')}
@@ -95,7 +101,14 @@ export default function TabsLayout() {
         }}
       />
       </Tabs>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: miniPlayerBottom }}>
+      <View
+        style={{
+          position: 'absolute',
+          left: tablet && visible ? railInset : 0,
+          right: 0,
+          bottom: miniPlayerBottom,
+        }}
+      >
         <MiniPlayerBar />
       </View>
     </View>
