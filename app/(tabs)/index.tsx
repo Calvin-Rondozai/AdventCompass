@@ -133,9 +133,8 @@ export default function HomeDashboard() {
             </View>
             <DashboardHeroArt timeOfDay={getTimeOfDay()} size={104} />
           </MotiView>
-        </View>
 
-        <View style={{ paddingHorizontal: theme.spacing.lg, marginTop: theme.spacing.sm, gap: theme.spacing.md }}>
+        <View style={{ marginTop: theme.spacing.sm, gap: theme.spacing.md }}>
           <AnimatedCard delay={80}>
             <Text
               style={{
@@ -509,6 +508,7 @@ export default function HomeDashboard() {
               <ChevronRight size={18} color={theme.colors.textFaint} />
             </AnimatedCard>
           </PressableScale>
+        </View>
         </AdaptiveContent>
       </ScrollView>
 

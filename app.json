@@ -32,6 +32,7 @@
       "bundler": "metro"
     },
     "plugins": [
+      "./plugins/withDevLauncherIntentFix",
       "./plugins/withAndroidReleaseSigning",
       [
         "expo-build-properties",
