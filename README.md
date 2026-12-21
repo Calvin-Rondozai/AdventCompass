@@ -15,7 +15,7 @@ build is on the roadmap; this release is Android-first.
 - [Terms of Use](https://calvin-rondozai.github.io/AdventCompass/terms.html)
 - [Privacy Policy](https://calvin-rondozai.github.io/AdventCompass/privacy.html)
 
-AdventCompass is an offline-first companion for Seventh-day Adventists: Bible, hymnal,
+AdventCompass is an offline-first companion for Seventh-day Adventists Built by Calvin Rondozai: Bible, hymnal,
 Ellen G. White’s writings, Bible commentary, Sabbath School, devotionals, prayer, notes,
 Hello C (on-device or optional online AI), and health tracking — in one app.
 
