@@ -5,14 +5,15 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { runOnJS } from 'react-native-reanimated';
-import { Heart, Library, Pause, Play, SheetMusic } from '@/components/ui/Icon';
+import { Download, Heart, Library, Pause, Play, SheetMusic } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { getHymn, HymnalLanguage } from '@/database/hymnal';
 import { toggleHymnFavorite, getFavoriteHymnNumbers } from '@/database/hymnFavorites';
-import { getHymnAudioModule, hasHymnAudio } from '@/database/hymnAudioAssets';
-import { hasHymnSheetMusic } from '@/database/hymnSheetMusicAssets';
-import { resolveAssetUri } from '@/database/resolveAssetUri';
+import { getHymnAudioUri, hasHymnAudio, isHymnAudioOffered } from '@/database/hymnAudioAssets';
+import { hasHymnSheetMusic, isHymnSheetOffered } from '@/database/hymnSheetMusicAssets';
+import { useAssetDownloads } from '@/hooks/useAssetDownloads';
+import { enqueueHymnAudio, enqueueHymnSheet } from '@/services/assetDownloads';
 import { useAudioPlayerContext } from '@/contexts/AudioPlayerProvider';
 import { HymnNumberJump } from '@/components/bible/HymnNumberJump';
 import { HymnalLanguageSheet, HymnalLanguageSheetHandle } from '@/components/hymnal/HymnalLanguageSheet';
@@ -36,6 +37,18 @@ export default function HymnDetailScreen() {
   const languageSheetRef = useRef<HymnalLanguageSheetHandle>(null);
   const { nowPlaying, playing, play, pause, resume } = useAudioPlayerContext();
   const { onScroll, scrollEventThrottle } = useScrollToHideTabBar();
+  const assets = useAssetDownloads();
+  const audioReady = hasHymnAudio(num);
+  const sheetReady = hasHymnSheetMusic(num);
+  const audioOffered = isHymnAudioOffered(num);
+  const sheetOffered = isHymnSheetOffered(num);
+  const audioBusy = assets.isQueued(`hymn-audio:${num}`) || assets.current?.id === `hymn-audio:${num}`;
+  const sheetBusy = assets.isQueued(`hymn-sheet:${num}`) || assets.current?.id === `hymn-sheet:${num}`;
+
+  useEffect(() => {
+    if (audioOffered && !audioReady) enqueueHymnAudio(num);
+    if (sheetOffered && !sheetReady) enqueueHymnSheet(num);
+  }, [num, audioOffered, audioReady, sheetOffered, sheetReady]);
 
   useEffect(() => {
     getFavoriteHymnNumbers(db).then((favorites) => setIsFavorite(favorites.has(num)));
@@ -51,7 +64,11 @@ export default function HymnDetailScreen() {
   const isThisPlaying = !!nowPlaying && nowPlaying.title.startsWith(`${num}.`);
 
   const handlePlay = useCallback(async () => {
-    if (!hasHymnAudio(num)) {
+    if (!audioReady) {
+      if (audioOffered) {
+        enqueueHymnAudio(num);
+        return;
+      }
       showAlert('Audio not available', "This hymn doesn't have a tune recording yet.");
       return;
     }
@@ -60,21 +77,25 @@ export default function HymnDetailScreen() {
       else resume();
       return;
     }
-    try {
-      const uri = await resolveAssetUri(getHymnAudioModule(num)!);
-      play(uri, `${num}. ${hymn?.title ?? ''}`, []);
-    } catch {
+    const uri = getHymnAudioUri(num);
+    if (!uri) {
       showAlert("Couldn't play", 'Something went wrong loading this hymn tune.');
+      return;
     }
-  }, [num, hymn, isThisPlaying, playing, play, pause, resume]);
+    play(uri, `${num}. ${hymn?.title ?? ''}`, []);
+  }, [num, hymn, isThisPlaying, playing, play, pause, resume, audioReady, audioOffered]);
 
   const handleOpenSheetMusic = useCallback(() => {
-    if (!hasHymnSheetMusic(num)) {
+    if (!sheetReady) {
+      if (sheetOffered) {
+        enqueueHymnSheet(num);
+        return;
+      }
       showAlert('Sheet music not available', "This hymn doesn't have scanned sheet music yet.");
       return;
     }
     router.push({ pathname: '/hymnal/[language]/[number]/sheet-music', params: { language: lang, number: String(num) } });
-  }, [num, lang]);
+  }, [num, lang, sheetReady, sheetOffered]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -82,13 +103,27 @@ export default function HymnDetailScreen() {
       headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <PressableScale onPress={handleOpenSheetMusic} style={{ padding: theme.spacing.xs }}>
-            <SheetMusic size={20} color={hasHymnSheetMusic(num) ? theme.colors.text : theme.colors.textFaint} strokeWidth={1.75} />
+            {sheetBusy ? (
+              <Download size={20} color={theme.colors.primary} strokeWidth={1.75} />
+            ) : (
+              <SheetMusic
+                size={20}
+                color={sheetReady ? theme.colors.text : theme.colors.textFaint}
+                strokeWidth={1.75}
+              />
+            )}
           </PressableScale>
           <PressableScale onPress={handlePlay} style={{ padding: theme.spacing.xs }}>
             {isThisPlaying && playing ? (
               <Pause size={20} color={theme.colors.primary} strokeWidth={1.75} />
+            ) : audioBusy ? (
+              <Download size={20} color={theme.colors.primary} strokeWidth={1.75} />
             ) : (
-              <Play size={20} color={isThisPlaying ? theme.colors.primary : theme.colors.text} strokeWidth={1.75} />
+              <Play
+                size={20}
+                color={isThisPlaying ? theme.colors.primary : audioReady ? theme.colors.text : theme.colors.textFaint}
+                strokeWidth={1.75}
+              />
             )}
           </PressableScale>
           <PressableScale onPress={handleToggleFavorite} style={{ padding: theme.spacing.xs }}>
@@ -105,7 +140,7 @@ export default function HymnDetailScreen() {
         </View>
       ),
     });
-  }, [navigation, hymn, theme, isFavorite, handleToggleFavorite, handlePlay, handleOpenSheetMusic, num, isThisPlaying, playing]);
+  }, [navigation, hymn, theme, isFavorite, handleToggleFavorite, handlePlay, handleOpenSheetMusic, num, isThisPlaying, playing, audioReady, sheetReady, audioBusy, sheetBusy]);
 
   const goToHymn = useCallback(
     (target: number | undefined) => {

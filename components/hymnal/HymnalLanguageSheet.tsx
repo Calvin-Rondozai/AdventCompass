@@ -65,8 +65,6 @@ export const HymnalLanguageSheet = forwardRef<HymnalLanguageSheetHandle, Props>(
                 alignItems: 'center',
                 paddingVertical: theme.spacing.md,
                 paddingHorizontal: theme.spacing.lg,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <Heart size={22} color={theme.colors.danger} fill={theme.colors.danger} strokeWidth={1.75} />
@@ -75,7 +73,7 @@ export const HymnalLanguageSheet = forwardRef<HymnalLanguageSheetHandle, Props>(
             </View>
           </PressableScale>
 
-          {HYMNALS.map((hymnal, i) => {
+          {HYMNALS.map((hymnal) => {
             const active = hymnal.code === currentLanguage;
             return (
               <PressableScale key={hymnal.code} onPress={() => goToLanguage(hymnal.code)} scaleTo={0.99}>
@@ -85,8 +83,6 @@ export const HymnalLanguageSheet = forwardRef<HymnalLanguageSheetHandle, Props>(
                     alignItems: 'center',
                     paddingVertical: theme.spacing.md,
                     paddingHorizontal: theme.spacing.lg,
-                    borderBottomWidth: i === HYMNALS.length - 1 ? 0 : 1,
-                    borderBottomColor: theme.colors.border,
                   }}
                 >
                   <Music size={22} color={active ? theme.colors.primary : theme.colors.textFaint} strokeWidth={1.75} />

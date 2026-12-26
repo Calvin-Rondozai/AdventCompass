@@ -34,7 +34,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: 'Downloaded Study Content',
     paragraphs: [
-      'Sabbath School lesson quarters and some PDF lesson sets are fetched from the public sources that publish them when you choose to download them. Those requests do not include your notes, habits, or other personal content — only what is needed to fetch the file.',
+      'Sabbath School lesson quarters, PDF lesson sets, extra Bible translations, Ellen G. White books, hymn audio, and sheet music are fetched from public sources (including the AdventCompass-Assets GitHub repository) when you download them or when a translation is queued for offline use. Those requests do not include your notes, habits, or other personal content — only what is needed to fetch the file.',
     ],
   },
   {

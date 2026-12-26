@@ -131,7 +131,7 @@ export default function HomeDashboard() {
                 {formatLongDate()}
               </Body>
             </View>
-            <DashboardHeroArt timeOfDay={getTimeOfDay()} size={104} />
+            <DashboardHeroArt timeOfDay={getTimeOfDay()} size={112} />
           </MotiView>
 
         <View style={{ marginTop: theme.spacing.sm, gap: theme.spacing.md }}>
@@ -149,7 +149,7 @@ export default function HomeDashboard() {
             </Text>
             {verse ? (
               <>
-                <ScriptureQuote>“{verse.text}”</ScriptureQuote>
+                <ScriptureQuote>{verse.text}</ScriptureQuote>
                 <PressableScale
                   onPress={() =>
                     router.push({ pathname: '/bible/[book]/[chapter]', params: { book: verse.book, chapter: String(verse.chapter) } })

@@ -17,7 +17,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useFabBottom } from '@/hooks/useTabBarVisibility';
 import { IconTip } from '@/components/ui/IconTip';
 
-const FAB_SIZE = 60;
+const FAB_SIZE = 62;
 const FLAME_SIZE = 34;
 
 const OUTER =
@@ -168,9 +168,9 @@ function LiveFlame({ size }: { size: number }) {
         <Svg width="100%" height="100%" viewBox="0 0 24 24">
           <Defs>
             <RadialGradient id="flameGlow" cx="50%" cy="70%" r="50%">
-              <Stop offset="0%" stopColor="#FDBA74" stopOpacity="0.9" />
-              <Stop offset="55%" stopColor="#F97316" stopOpacity="0.35" />
-              <Stop offset="100%" stopColor="#F97316" stopOpacity="0" />
+              <Stop offset="0%" stopColor="#FEF3C7" stopOpacity="0.85" />
+              <Stop offset="55%" stopColor="#FDE68A" stopOpacity="0.35" />
+              <Stop offset="100%" stopColor="#FDE68A" stopOpacity="0" />
             </RadialGradient>
           </Defs>
           <Path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z" fill="url(#flameGlow)" />
@@ -179,17 +179,17 @@ function LiveFlame({ size }: { size: number }) {
 
       <Animated.View style={[{ position: 'absolute', bottom: 0 }, outerStyle]}>
         <Svg width={size} height={size} viewBox="0 0 24 24">
-          <Path d={OUTER} fill="#EA580C" />
+          <Path d={OUTER} fill="#FDE68A" />
         </Svg>
       </Animated.View>
       <Animated.View style={[{ position: 'absolute', bottom: 1 }, midStyle]}>
         <Svg width={size * 0.78} height={size * 0.78} viewBox="0 0 24 24">
-          <Path d={MID} fill="#F59E0B" />
+          <Path d={MID} fill="#FBBF24" />
         </Svg>
       </Animated.View>
       <Animated.View style={[{ position: 'absolute', bottom: 3 }, coreStyle]}>
         <Svg width={size * 0.46} height={size * 0.46} viewBox="0 0 24 24">
-          <Path d={CORE} fill="#FEF9C3" />
+          <Path d={CORE} fill="#FFFFFF" />
         </Svg>
       </Animated.View>
 
@@ -229,23 +229,39 @@ export function LiveFlameFab() {
             pointerEvents="none"
             style={{
               position: 'absolute',
+              width: FAB_SIZE + 8,
+              height: FAB_SIZE + 8,
+              borderRadius: (FAB_SIZE + 8) / 2,
+              backgroundColor: 'rgba(249,115,22,0.18)',
+            }}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
               width: FAB_SIZE,
               height: FAB_SIZE,
-              borderRadius: FAB_SIZE / 2,
-              borderWidth: 2,
-              borderColor: theme.colors.primary,
+              borderRadius: 22,
               overflow: 'hidden',
-              ...theme.shadow.floating,
+              borderWidth: 1.5,
+              borderColor: 'rgba(255,255,255,0.35)',
+              shadowColor: '#EA580C',
+              shadowOpacity: 0.45,
+              shadowRadius: 14,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 10,
             }}
           >
             <LinearGradient
-              colors={
-                theme.scheme === 'dark'
-                  ? ['rgba(255,255,255,0.2)', 'rgba(37,99,235,0.12)', 'rgba(255,255,255,0.04)']
-                  : ['rgba(255,255,255,0.72)', 'rgba(219,234,254,0.38)', 'rgba(255,255,255,0.18)']
-              }
+              colors={['#FB923C', '#F97316', '#C2410C']}
               start={{ x: 0.15, y: 0 }}
               end={{ x: 0.9, y: 1 }}
+              style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+            />
+            <LinearGradient
+              colors={['rgba(255,255,255,0.35)', 'rgba(255,255,255,0)']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 0.55 }}
               style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
             />
           </View>

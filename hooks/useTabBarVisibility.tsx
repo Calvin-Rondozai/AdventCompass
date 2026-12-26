@@ -73,9 +73,11 @@ export function useFabBottom(): number {
   const tablet = useIsTablet();
   const { visible: scrollVisible } = useTabBarVisibility();
   if (tablet || !isTabBarShown(pathname, scrollVisible, segments as string[], tablet)) {
-    return insets.bottom + 20;
+    return insets.bottom + 32;
   }
-  return 56 + insets.bottom + 16;
+  // Floating tab bar: 64 tall, sits 6 above the safe-area bottom. Leave a clear gap
+  // above it so the FAB is raised well clear of the bar.
+  return 64 + insets.bottom + 6 + 20;
 }
 
 export function useScrollToHideTabBar() {

@@ -1,7 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { CREATE_TABLES_SQL, SCHEMA_VERSION } from './schema';
 import { loadFullBible } from './loadFullBible';
-import { loadEgwBooksIfNeeded } from './egwBooks';
 
 export const DATABASE_NAME = 'maranatha_one.db';
 
@@ -73,9 +72,8 @@ async function ensureSabbathHighlightsWordColumns(db: SQLiteDatabase): Promise<v
 
 // SQLiteProvider's onInit can fire twice concurrently (React Native's dev-mode double
 // effect invocation) for the same underlying db file. Without this guard, both calls
-// race the check-then-act guards below (e.g. loadEgwBooksIfNeeded's "SELECT COUNT then
-// insert") and the second run collides with the first's now-committed rows — a UNIQUE
-// constraint failure on egw_chapters. Module-level, not per-db, since there's only ever
+// race the check-then-act guards below (e.g. loadFullBible's insert) and the second run
+// collides with the first's now-committed rows. Module-level, not per-db, since there's only ever
 // one database in this app; a rejected attempt clears the slot so a genuine failure can
 // still be retried on the next onInit call rather than being cached forever.
 let migrationPromise: Promise<void> | null = null;
@@ -130,12 +128,15 @@ async function runMigration(db: SQLiteDatabase) {
   if (needsBibleRebuild) {
     await loadFullBible(db);
   } else {
-    await db.runAsync("DELETE FROM bible WHERE translation IN ('NHEB', 'MKJV')");
+    await db.runAsync("DELETE FROM bible WHERE translation IN ('ASV', 'NHEB', 'MKJV')");
     await db.runAsync(
-      "UPDATE app_kv SET value = 'KJV' WHERE key = 'bible_translation' AND value IN ('NHEB', 'MKJV')"
+      "UPDATE app_kv SET value = 'SNA' WHERE key = 'bible_translation' AND value IN ('ASV', 'NHEB', 'MKJV')"
     );
+    const sna = await db.getFirstAsync<{ n: number }>(
+      "SELECT COUNT(*) as n FROM bible WHERE translation = 'SNA'"
+    );
+    if ((sna?.n ?? 0) === 0) await loadFullBible(db);
   }
-  await loadEgwBooksIfNeeded(db);
 
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const currentVersion = row?.user_version ?? 0;

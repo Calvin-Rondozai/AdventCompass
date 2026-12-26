@@ -12,10 +12,19 @@ export function useBibleTranslation() {
 
   useEffect(() => {
     let cancelled = false;
-    getKv(db, KEY).then((value) => {
+    getKv(db, KEY).then(async (value) => {
       if (cancelled) return;
       if (isSupportedTranslation(value)) {
-        setTranslationState(value as string);
+        if (value === DEFAULT_TRANSLATION) {
+          setTranslationState(DEFAULT_TRANSLATION);
+        } else {
+          const row = await db.getFirstAsync<{ n: number }>(
+            'SELECT COUNT(*) as n FROM bible WHERE translation = ?',
+            value
+          );
+          if (cancelled) return;
+          setTranslationState((row?.n ?? 0) > 0 ? (value as string) : DEFAULT_TRANSLATION);
+        }
       } else {
         setTranslationState(DEFAULT_TRANSLATION);
         if (value) setKv(db, KEY, DEFAULT_TRANSLATION).catch(() => {});

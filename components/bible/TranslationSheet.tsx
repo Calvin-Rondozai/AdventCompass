@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
-import { BackHandler, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { MotiView } from 'moti';
-import { Check } from '@/components/ui/Icon';
+import { Check, Download } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { BIBLE_TRANSLATIONS } from '@/database/translations';
+import { useAssetDownloads } from '@/hooks/useAssetDownloads';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body } from '@/components/ui/Typography';
 
@@ -21,6 +22,7 @@ type Props = {
 export function TranslationSheet({ visible, selected, onSelect, onClose, anchor }: Props) {
   const theme = useTheme();
   const win = useWindowDimensions();
+  const assets = useAssetDownloads();
 
   useEffect(() => {
     if (!visible) return;
@@ -67,10 +69,16 @@ export function TranslationSheet({ visible, selected, onSelect, onClose, anchor 
         >
           {BIBLE_TRANSLATIONS.map((item, index) => {
             const isSelected = item.code === selected;
+            const ready = !assets.hydrated || assets.isBibleReady(item.code);
+            const busy = assets.isQueued(`bible:${item.code}`) || assets.current?.id === `bible:${item.code}`;
             return (
               <PressableScale
                 key={item.code}
                 onPress={() => {
+                  if (!ready) {
+                    assets.enqueueBible(item.code);
+                    return;
+                  }
                   onSelect(item.code);
                   onClose();
                 }}
@@ -86,6 +94,7 @@ export function TranslationSheet({ visible, selected, onSelect, onClose, anchor 
                     borderColor: theme.colors.border,
                     backgroundColor: isSelected ? theme.colors.primarySoft : 'transparent',
                     gap: 10,
+                    opacity: ready ? 1 : 0.45,
                   }}
                 >
                   <Body
@@ -100,7 +109,9 @@ export function TranslationSheet({ visible, selected, onSelect, onClose, anchor 
                   <Body style={{ flex: 1, color: theme.colors.textMuted, fontSize: theme.fontSize.sm }} numberOfLines={2}>
                     {item.name}
                   </Body>
-                  {isSelected ? <Check size={16} color={theme.colors.primary} /> : null}
+                  {isSelected && ready ? <Check size={16} color={theme.colors.primary} /> : null}
+                  {!ready && busy ? <ActivityIndicator size="small" color={theme.colors.primary} /> : null}
+                  {!ready && !busy ? <Download size={16} color={theme.colors.primary} strokeWidth={2} /> : null}
                 </View>
               </PressableScale>
             );

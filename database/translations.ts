@@ -1,22 +1,32 @@
+import { REMOTE_BIBLES } from '@/constants/remoteAssets';
+
 export type TranslationInfo = {
   code: string;
   name: string;
   language: string;
   license: string;
+  bundled?: boolean;
+};
+
+export const BUNDLED_TRANSLATION: TranslationInfo = {
+  code: 'SNA',
+  name: 'Bhaibheri Dzvene Rakasununguka (Shona Contemporary Bible, 2017)',
+  language: 'chiShona',
+  license: 'Biblica, Inc., CC BY-SA 4.0',
+  bundled: true,
 };
 
 export const BIBLE_TRANSLATIONS: TranslationInfo[] = [
-  { code: 'KJV', name: 'King James Version (1769)', language: 'English', license: 'Public domain' },
-  { code: 'ASV', name: 'American Standard Version (1901)', language: 'English', license: 'Public domain' },
-  {
-    code: 'SNA',
-    name: 'Bhaibheri Dzvene Rakasununguka (Shona Contemporary Bible, 2017)',
-    language: 'chiShona',
-    license: 'Biblica, Inc., CC BY-SA 4.0',
-  },
+  BUNDLED_TRANSLATION,
+  ...REMOTE_BIBLES.map((b) => ({
+    code: b.code,
+    name: b.name,
+    language: b.language,
+    license: b.license,
+  })),
 ];
 
-export const DEFAULT_TRANSLATION = 'KJV';
+export const DEFAULT_TRANSLATION = 'SNA';
 
 const ALLOWED_CODES = new Set(BIBLE_TRANSLATIONS.map((t) => t.code));
 

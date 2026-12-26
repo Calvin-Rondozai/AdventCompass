@@ -34,9 +34,11 @@ import { useUsageTracker } from '@/hooks/useUsageTracker';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/database/migrate';
 import { TabBarVisibilityProvider } from '@/hooks/useTabBarVisibility';
 import { AudioPlayerProvider } from '@/contexts/AudioPlayerProvider';
+import { startAssetDownloads } from '@/services/assetDownloads';
 import { syncSabbathSchool } from '@/services/sabbathSchoolSync';
 import { ensureNotificationSetup, refreshSabbathSchoolReminder, scheduleSpecialDayNotifications } from '@/services/notifications';
 import { AppAlertHost } from '@/components/ui/AppAlert';
+import { AppSplash } from '@/components/ui/AppSplash';
 // Registers the foreground notification handler on every launch — reminders are
 // scheduled with the OS and survive restarts, but this in-memory handler config
 // (how a notification behaves while the app is open) must be set up each session.
@@ -60,15 +62,17 @@ export default function RootLayout() {
   const [dbReady, setDbReady] = useState(false);
 
   const appReady = fontsLoaded && dbReady;
+  const nativeSplashHidden = useRef(false);
 
-  // Hides the native OS splash (Android 12+'s SplashScreen API — icon + background
-  // color only, see android/app/src/main/res/values/styles.xml) once the app is fully
-  // ready to render (fonts loaded AND the db/onboarding-route check in RootReady has
-  // settled) — there's no JS-rendered overlay to hand off to, so the native splash just
-  // stays up for the whole loading window instead.
-  useEffect(() => {
-    if (appReady) SplashScreen.hideAsync().catch(() => {});
-  }, [appReady]);
+  // The native OS splash can only show the centered icon (Android 12+ gives no room
+  // for a tagline). Hand off to our JS-rendered splash as soon as it has laid out —
+  // it keeps the same background/icon and adds the "Powered by Hello C" tag at the
+  // bottom — and it stays up until the app is actually ready below.
+  const handOffFromNativeSplash = useCallback(() => {
+    if (nativeSplashHidden.current) return;
+    nativeSplashHidden.current = true;
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -88,6 +92,7 @@ export default function RootLayout() {
             </ThemeProvider>
           </SQLiteProvider>
         )}
+        {!appReady && <AppSplash onReady={handOffFromNativeSplash} />}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -208,6 +213,10 @@ function RootReady({ onReady }: { onReady: () => void }) {
     ensureNotificationSetup(db)
       .then(() => scheduleSpecialDayNotifications(db))
       .catch(() => {});
+  }, [db]);
+
+  useEffect(() => {
+    startAssetDownloads(db);
   }, [db]);
 
   return (

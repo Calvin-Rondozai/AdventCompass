@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
-import { FlatList, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { BookMarked, ChevronRight } from '@/components/ui/Icon';
+import { BookMarked, ChevronRight, Download } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { EGW_BOOK_LIST } from '@/database/egwBooks';
+import { useAssetDownloads } from '@/hooks/useAssetDownloads';
 import { useHeaderSearch } from '@/components/navigation/useHeaderSearch';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body } from '@/components/ui/Typography';
@@ -13,6 +14,7 @@ import { Body } from '@/components/ui/Typography';
 export default function EgwBookListScreen() {
   const theme = useTheme();
   const query = useHeaderSearch('Search books');
+  const assets = useAssetDownloads();
 
   const books = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -31,26 +33,41 @@ export default function EgwBookListScreen() {
             No books match "{query}".
           </Body>
         }
-        renderItem={({ item, index }) => (
-          <PressableScale
-            onPress={() => router.push({ pathname: '/more/egw/[code]', params: { code: item.code } })}
-            scaleTo={0.99}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: theme.spacing.md,
-                borderBottomWidth: index === books.length - 1 ? 0 : 1,
-                borderBottomColor: theme.colors.border,
+        renderItem={({ item, index }) => {
+          const ready = !assets.hydrated || assets.isEgwReady(item.code);
+          const busy = assets.isQueued(`egw:${item.code}`) || assets.current?.id === `egw:${item.code}`;
+          return (
+            <PressableScale
+              onPress={() => {
+                if (!ready) {
+                  assets.enqueueEgwBook(item.code);
+                  return;
+                }
+                router.push({ pathname: '/more/egw/[code]', params: { code: item.code } });
               }}
+              scaleTo={0.99}
             >
-              <BookMarked size={22} color={theme.colors.primary} strokeWidth={1.75} />
-              <Body style={{ flex: 1, marginLeft: theme.spacing.sm }}>{item.title}</Body>
-              <ChevronRight size={16} color={theme.colors.textFaint} />
-            </View>
-          </PressableScale>
-        )}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingVertical: theme.spacing.md,
+                  borderBottomWidth: index === books.length - 1 ? 0 : 1,
+                  borderBottomColor: theme.colors.border,
+                  opacity: ready ? 1 : 0.45,
+                }}
+              >
+                <BookMarked size={22} color={theme.colors.primary} strokeWidth={1.75} />
+                <Body style={{ flex: 1, marginLeft: theme.spacing.sm }}>{item.title}</Body>
+                {busy ? <ActivityIndicator size="small" color={theme.colors.primary} /> : null}
+                {!ready && !busy ? (
+                  <Download size={16} color={theme.colors.primary} strokeWidth={2} />
+                ) : null}
+                {ready ? <ChevronRight size={16} color={theme.colors.textFaint} /> : null}
+              </View>
+            </PressableScale>
+          );
+        }}
       />
     </SafeAreaView>
   );

@@ -1,13 +1,26 @@
+
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 
-// Bible translations and EGW book text (database/*.datjson) are large (tens of MB combined).
-// A normal .json require() gets its full parsed content baked directly into the JS bundle at
-// full, uncompressed size. Registering this extension as an "asset" instead makes Metro treat
-// these files like images/fonts: copied into the APK as their own individually-compressed
-// entries and loaded on demand at runtime (see database/loadJsonAsset.ts), rather than
-// inflating index.android.bundle by their entire combined size on every install.
+// Treat .datjson Bible and EGW files as separate assets.
 config.resolver.assetExts.push('datjson');
+
+// Preserve Expo's default exclusions and add custom exclusions
+// as individual patterns in one flat array.
+const existingBlockList = config.resolver.blockList;
+
+config.resolver.blockList = [
+  ...(Array.isArray(existingBlockList)
+    ? existingBlockList.flat(Infinity)
+    : existingBlockList
+      ? [existingBlockList]
+      : []),
+
+  /bibleFull\.(KJV|ASV)\.datjson$/,
+  /[\\/]egw[A-Za-z0-9]+\.datjson$/,
+  /[\\/]hymnAudio[\\/]/,
+  /[\\/]hymnSheetMusic[\\/]/,
+];
 
 module.exports = config;

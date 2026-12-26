@@ -48,8 +48,3 @@ yarn-error.*
 # generated native folders
 /ios
 /android
-
-#my drafts
-.CLAUDE
-claude.md
-todo.txt

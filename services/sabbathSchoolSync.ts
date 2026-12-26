@@ -57,20 +57,57 @@ function setSyncProgress(p: SyncProgress | null): void {
   syncListeners.forEach((listener) => listener(p));
 }
 
+// The app's network can be slow or stalling (mobile data, throttled Wi-Fi). A short
+// timeout here used to abort an entire sync whenever a tiny info.yml or day file took
+// more than a few seconds, which looked like "nothing downloads". Keep each attempt
+// generous, retry transient failures with backoff, and only treat HTTP 4xx (other than
+// 408/429) as a real "not published" answer.
+const FETCH_TIMEOUT_MS = 60_000;
+const FETCH_ATTEMPTS = 3;
+const RETRY_BASE_DELAY_MS = 1500;
+
+export function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export type FetchTextResult =
+  | { kind: 'ok'; text: string }
+  | { kind: 'missing' }
+  | { kind: 'error' };
+
 // Exported for services/sabbathPdfSync.ts, which fetches the same repo's public
 // info.yml files for title/human_date metadata.
-export async function fetchText(url: string, timeoutMs = 8000): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
-    return await res.text();
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+export async function fetchTextDetailed(
+  url: string,
+  timeoutMs = FETCH_TIMEOUT_MS,
+  attempts = FETCH_ATTEMPTS
+): Promise<FetchTextResult> {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let transient = false;
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (res.ok) {
+        return { kind: 'ok', text: await res.text() };
+      }
+      if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+        return { kind: 'missing' };
+      }
+      transient = true;
+    } catch {
+      transient = true;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (transient && attempt < attempts) await wait(RETRY_BASE_DELAY_MS * attempt);
   }
+  return { kind: 'error' };
+}
+
+export async function fetchText(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<string | null> {
+  const result = await fetchTextDetailed(url, timeoutMs);
+  return result.kind === 'ok' ? result.text : null;
 }
 
 // Sabbath School quarters run on calendar quarters (2026-01 = Jan-Mar 2026), though the
@@ -217,17 +254,23 @@ function cleanInline(text: string): string {
     .trim();
 }
 
+type QuarterFetchResult =
+  | { state: 'ok'; data: SabbathQuarterData }
+  | { state: 'missing' }
+  | { state: 'error' };
+
 async function fetchQuarter(
   lang: string,
   code: string,
   edition: string,
   onDay?: () => void
-): Promise<SabbathQuarterData | null> {
+): Promise<QuarterFetchResult> {
   const folder = `${code}${edition}`;
   const base = `${REPO_ROOT}/${lang}/${folder}`;
-  const infoRaw = await fetchText(`${base}/info.yml`);
-  if (!infoRaw) return null;
-  const info = parseYamlScalars(infoRaw);
+  const infoResult = await fetchTextDetailed(`${base}/info.yml`);
+  if (infoResult.kind === 'missing') return { state: 'missing' };
+  if (infoResult.kind === 'error') return { state: 'error' };
+  const info = parseYamlScalars(infoResult.text);
 
   const lessons: SabbathLesson[] = [];
   for (let week = 1; week <= WEEKS_PER_QUARTER; week++) {
@@ -235,29 +278,36 @@ async function fetchQuarter(
     const days: SabbathDay[] = [];
     for (let day = 1; day <= DAYS_PER_WEEK; day++) {
       const dayCode = String(day).padStart(2, '0');
-      const raw = await fetchText(`${base}/${weekCode}/${dayCode}.md`);
+      const result = await fetchTextDetailed(`${base}/${weekCode}/${dayCode}.md`);
       onDay?.();
-      if (!raw) continue;
-      const parsed = parseDayFile(raw);
+      // A genuine 404 just means this edition doesn't publish that day. A transient
+      // failure means the connection stalled or dropped: abort the whole quarter
+      // instead of caching an incomplete one that would never be retried.
+      if (result.kind === 'missing') continue;
+      if (result.kind === 'error') return { state: 'error' };
+      const parsed = parseDayFile(result.text);
       if (parsed) days.push({ day, title: parsed.title, date: parsed.date, blocks: parsed.blocks });
     }
     if (days.length === 0) continue;
     lessons.push({ week, title: days[0].title, startDate: days[0].date, days });
   }
-  if (lessons.length === 0) return null;
+  if (lessons.length === 0) return { state: 'missing' };
 
   return {
-    id: quarterVariantId(lang, code, edition),
-    code,
-    lang,
-    edition,
-    title: info.title ?? code,
-    description: info.description ?? '',
-    humanDate: info.human_date ?? '',
-    startDate: info.start_date ?? '',
-    endDate: info.end_date ?? '',
-    cover: `${base}/cover.png`,
-    lessons,
+    state: 'ok',
+    data: {
+      id: quarterVariantId(lang, code, edition),
+      code,
+      lang,
+      edition,
+      title: info.title ?? code,
+      description: info.description ?? '',
+      humanDate: info.human_date ?? '',
+      startDate: info.start_date ?? '',
+      endDate: info.end_date ?? '',
+      cover: `${base}/cover.png`,
+      lessons,
+    },
   };
 }
 
@@ -295,12 +345,12 @@ export function syncSabbathSchool(db: SQLiteDatabase, options: { force?: boolean
       if (totalDays > 0) setSyncProgress({ current: 0, total: totalDays, label: 'Downloading lessons…' });
 
       for (const { lang, code } of pending) {
-        const quarter = await fetchQuarter(lang, code, '', () => {
+        const result = await fetchQuarter(lang, code, '', () => {
           doneDays += 1;
           setSyncProgress({ current: doneDays, total: totalDays, label: 'Downloading lessons…' });
         });
-        if (!quarter) continue;
-        await saveQuarter(db, quarter);
+        if (result.state !== 'ok') continue;
+        await saveQuarter(db, result.data);
         syncedAny = true;
       }
 
@@ -342,12 +392,17 @@ export function syncSpecificQuarter(
       let candidate = code;
       for (let i = 0; i <= TRANSLATION_LAG_LOOKBACK; i++) {
         setSyncProgress({ current: doneDays, total: totalDays, label: `Checking ${candidate}…` });
-        const quarter = await fetchQuarter(lang, candidate, edition, () => {
+        const result = await fetchQuarter(lang, candidate, edition, () => {
           doneDays += 1;
           setSyncProgress({ current: doneDays, total: totalDays, label: `Downloading ${candidate}…` });
         });
-        if (quarter) {
-          await saveQuarter(db, quarter);
+        if (result.state === 'error') {
+          // Don't fall back to an older quarter just because this connection stalled —
+          // report the failure so the user can simply try again.
+          return { synced: false, reason: 'Connection interrupted. Try again.' };
+        }
+        if (result.state === 'ok') {
+          await saveQuarter(db, result.data);
           return { synced: true, code: candidate };
         }
         // Whether this candidate failed at the info.yml stage (nothing fetched yet) or

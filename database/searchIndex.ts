@@ -56,7 +56,7 @@ export function resolveSourceLink(chunk: Pick<SearchChunk, 'source' | 'ref'>): S
 // already-in-the-app content that answers "what does this app teach about X" questions
 // better than a paraphrase assembled from scattered verse/commentary excerpts. An install
 // that already built a v4 index needs this rebuild to pick the new rows up at all.
-const INDEX_BUILT_KEY = 'search_index_built_v6';
+const INDEX_BUILT_KEY = 'search_index_built_v7';
 const INSERT_BATCH_SIZE = 400;
 const MIN_PARAGRAPH_LENGTH = 40;
 // Kept short — these get concatenated into the LLM prompt at answer time, and a
@@ -131,7 +131,7 @@ async function buildSearchIndex(db: SQLiteDatabase, onProgress?: (label: string)
 
     onProgress?.('Bible');
     const verses = await db.getAllAsync<{ book: string; chapter: number; verse: number; text: string }>(
-      "SELECT book, chapter, verse, text FROM bible WHERE translation = 'KJV'"
+      "SELECT book, chapter, verse, text FROM bible WHERE translation = 'SNA'"
     );
     await insertBatched(
       db,
@@ -199,6 +199,24 @@ async function buildSearchIndex(db: SQLiteDatabase, onProgress?: (label: string)
   });
 
   await setKv(db, INDEX_BUILT_KEY, '1');
+}
+
+export async function appendEgwBookToSearchIndex(db: SQLiteDatabase, code: string): Promise<void> {
+  if ((await getKv(db, INDEX_BUILT_KEY)) !== '1') return;
+  const book = await getEgwBook(db, code);
+  if (!book) return;
+  await db.runAsync("DELETE FROM content_search WHERE source = 'egw' AND ref LIKE ?", `${code}|%`);
+  const buffer: Row[] = [];
+  for (const chapter of book.chapters) {
+    const rows: Row[] = chunkText(chapter.content).map((chunk, idx) => [
+      chunk,
+      'egw',
+      `${code}|${chapter.number}|${idx}`,
+      `${book.title}: ${chapter.title}`,
+    ]);
+    await insertBatched(db, rows, buffer);
+  }
+  await flush(db, buffer);
 }
 
 // Turns a free-text question into an FTS5 MATCH expression: strip to words, drop

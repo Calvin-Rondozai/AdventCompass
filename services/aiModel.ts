@@ -85,21 +85,33 @@ export function downloadModel(onProgress?: (p: DownloadProgress) => void): Promi
   const destination = modelFile();
   if (isCompleteModelFile(destination)) return Promise.resolve(destination.uri);
 
-  const task = File.createDownloadTask(MODEL_URL, destination, {
-    onProgress: (p) => {
-      lastProgress = { bytesWritten: p.bytesWritten, totalBytes: p.totalBytes };
-      progressListeners.forEach((listener) => listener(lastProgress!));
-    },
-  });
-
   downloadPromise = (async () => {
+    // Native downloads can be cut off by a brief stall on a slow connection. Retry a
+    // few times with backoff rather than making the user restart an 800 MB transfer.
+    const attempts = 3;
+    let lastError: unknown = null;
     try {
-      const file = await task.downloadAsync();
-      if (!file) throw new Error('Model download did not complete');
-      return file.uri;
-    } catch (err) {
-      if (destination.exists) destination.delete();
-      throw err;
+      for (let attempt = 1; attempt <= attempts; attempt++) {
+        try {
+          const task = File.createDownloadTask(MODEL_URL, destination, {
+            onProgress: (p) => {
+              lastProgress = { bytesWritten: p.bytesWritten, totalBytes: p.totalBytes };
+              progressListeners.forEach((listener) => listener(lastProgress!));
+            },
+          });
+          const file = await task.downloadAsync();
+          if (!file) throw new Error('Model download did not complete');
+          return file.uri;
+        } catch (err) {
+          lastError = err;
+          lastProgress = null;
+          if (destination.exists) destination.delete();
+          if (attempt < attempts) {
+            await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+          }
+        }
+      }
+      throw lastError instanceof Error ? lastError : new Error('Model download failed');
     } finally {
       downloadPromise = null;
       lastProgress = null;

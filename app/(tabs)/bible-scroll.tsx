@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bookmark, ChevronLeft, Heart, SendIcon } from '@/components/ui/Icon';
 import { IconTip } from '@/components/ui/IconTip';
+import { BibleScrollIntro } from '@/components/ui/BibleScrollIntro';
 import { ConfettiBurst } from '@/components/ui/ConfettiBurst';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -31,9 +32,12 @@ import {
   toggleScrollSave,
   type ScrollCard,
 } from '@/database/bibleScroll';
+import { getKv, setKv } from '@/database/kv';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
 import { useUsageTracker } from '@/hooks/useUsageTracker';
 import { useTheme } from '@/theme/ThemeProvider';
+
+const INTRO_SEEN_KEY = 'bible_scroll_intro_seen';
 
 const KIND_COPY: Record<ScrollCard['kind'], string> = {
   verse: 'Scripture',
@@ -100,6 +104,7 @@ export default function BibleScrollScreen() {
   const [showSaved, setShowSaved] = useState(false);
   const [burstId, setBurstId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [showIntro, setShowIntro] = useState(false);
 
   const cardsRef = useRef<ScrollCard[]>([]);
   const loadingMore = useRef(false);
@@ -112,12 +117,21 @@ export default function BibleScrollScreen() {
     router.navigate('/');
   }, []);
 
+  const dismissIntro = useCallback(() => {
+    setShowIntro(false);
+    setKv(db, INTRO_SEEN_KEY, '1').catch(() => {});
+  }, [db]);
+
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: false });
   }, [navigation]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showIntro) {
+        dismissIntro();
+        return true;
+      }
       if (showSaved) {
         setShowSaved(false);
         return true;
@@ -126,7 +140,7 @@ export default function BibleScrollScreen() {
       return true;
     });
     return () => sub.remove();
-  }, [goHome, showSaved]);
+  }, [dismissIntro, goHome, showIntro, showSaved]);
 
   const flushDwell = useCallback(
     (card: ScrollCard | undefined) => {
@@ -161,12 +175,19 @@ export default function BibleScrollScreen() {
     if (!translationLoaded) return;
     let cancelled = false;
     (async () => {
-      const [likes, saves] = await Promise.all([getLikedScrollIds(db), getSavedScrollIds(db)]);
+      const [likes, saves, introSeen] = await Promise.all([
+        getLikedScrollIds(db),
+        getSavedScrollIds(db),
+        getKv(db, INTRO_SEEN_KEY),
+      ]);
       if (cancelled) return;
       setLiked(likes);
       setSaved(saves);
       await appendBatch();
-      if (!cancelled) setReady(true);
+      if (!cancelled) {
+        setReady(true);
+        if (introSeen !== '1') setShowIntro(true);
+      }
     })();
     return () => {
       cancelled = true;
@@ -498,6 +519,8 @@ export default function BibleScrollScreen() {
           />
         </View>
       ) : null}
+
+      <BibleScrollIntro visible={showIntro} onClose={dismissIntro} />
     </View>
   );
 }

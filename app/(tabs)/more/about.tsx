@@ -36,7 +36,7 @@ export default function AboutScreen() {
             <Image
               source={require('@/assets/ico.png')}
               resizeMode="contain"
-              style={{ width: 100, height: 100, marginBottom: theme.spacing.md }}
+              style={{ width: 132, height: 132, marginBottom: theme.spacing.xs }}
             />
             <Heading style={{ fontSize: theme.fontSize.xl }}>AdventCompass</Heading>
             <Label style={{ marginTop: 4 }}>Version {version}</Label>

@@ -1,43 +1,39 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { loadJsonAsset } from './loadJsonAsset';
+import type { VerseTuple } from './parseRemoteBible';
 
-type VerseTuple = [book: string, chapter: number, verse: number, text: string];
+// Android's SQLite is often compiled with SQLITE_MAX_VARIABLE_NUMBER=999. Each verse
+// binds 5 values, so batches must stay under that or the whole translation insert
+// rolls back and the Bible looks "downloaded" but empty.
+const INSERT_BATCH_SIZE = 150;
 
-const INSERT_BATCH_SIZE = 400;
+const SNA_MODULE = require('./bibleFull.SNA.datjson');
 
-// Each translation is ~4.5MB. Loaded as a .datjson asset (see metro.config.js) rather than a
-// plain require() so its content lives in the APK as its own compressed file instead of being
-// baked into the JS bundle — and only actually read on the rare occasion this migration runs.
-const TRANSLATION_MODULES: Record<string, number> = {
-  KJV: require('./bibleFull.KJV.datjson'),
-  ASV: require('./bibleFull.ASV.datjson'),
-  SNA: require('./bibleFull.SNA.datjson'),
-};
-
-export async function loadFullBible(db: SQLiteDatabase): Promise<void> {
+export async function insertTranslationVerses(
+  db: SQLiteDatabase,
+  translation: string,
+  verses: VerseTuple[]
+): Promise<void> {
   await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM bible');
-    for (const [translation, moduleId] of Object.entries(TRANSLATION_MODULES)) {
-      let verses: VerseTuple[];
-      try {
-        verses = await loadJsonAsset<VerseTuple[]>(moduleId);
-      } catch {
-        // Same reasoning as egwBooks.ts: skip a translation that genuinely fails to load
-        // rather than throwing and rolling back every other translation's rows along with
-        // it — the outer migrate.ts self-healing check (row count > 0) only retries this
-        // whole migration while the table is completely empty, so a translation that fails
-        // here stays missing until the next full-empty retry rather than blocking the rest.
-        continue;
-      }
-      for (let i = 0; i < verses.length; i += INSERT_BATCH_SIZE) {
-        const chunk = verses.slice(i, i + INSERT_BATCH_SIZE);
-        const placeholders = chunk.map(() => '(?,?,?,?,?)').join(',');
-        const params = chunk.flatMap((v) => [translation, ...v]);
-        await db.runAsync(
-          `INSERT INTO bible (translation, book, chapter, verse, text) VALUES ${placeholders}`,
-          params
-        );
-      }
+    await db.runAsync('DELETE FROM bible WHERE translation = ?', translation);
+    for (let i = 0; i < verses.length; i += INSERT_BATCH_SIZE) {
+      const chunk = verses.slice(i, i + INSERT_BATCH_SIZE);
+      const placeholders = chunk.map(() => '(?,?,?,?,?)').join(',');
+      const params = chunk.flatMap((v) => [translation, ...v]);
+      await db.runAsync(
+        `INSERT INTO bible (translation, book, chapter, verse, text) VALUES ${placeholders}`,
+        params
+      );
     }
   });
+}
+
+export async function loadFullBible(db: SQLiteDatabase): Promise<void> {
+  let verses: VerseTuple[];
+  try {
+    verses = await loadJsonAsset<VerseTuple[]>(SNA_MODULE);
+  } catch {
+    return;
+  }
+  await insertTranslationVerses(db, 'SNA', verses);
 }

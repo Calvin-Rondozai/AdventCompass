@@ -1,5 +1,4 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { loadJsonAsset } from './loadJsonAsset';
 
 export type EgwChapter = { number: number; title: string; content: string };
 export type EgwBook = { code: string; title: string; author: string; chapters: EgwChapter[] };
@@ -56,96 +55,21 @@ export const EGW_BOOK_LIST: { code: string; title: string }[] = [
   { code: 'sdabc7a', title: 'S.D.A. Bible Commentary, vol. 7A (Appendix)' },
 ];
 
-// Each book is its own .datjson file (some are large) — only read once, by
-// loadEgwBooksIfNeeded below, to seed the egw_chapters table. See metro.config.js /
-// loadJsonAsset.ts for why these are bundled assets rather than plain JSON requires.
-const BOOK_MODULES: Record<string, number> = {
-  sc: require('./egwSc.datjson'),
-  pp: require('./egwPp.datjson'),
-  pk: require('./egwPk.datjson'),
-  da: require('./egwDa.datjson'),
-  aa: require('./egwAa.datjson'),
-  gc: require('./egwGc.datjson'),
-  col: require('./egwCol.datjson'),
-  mb: require('./egwMb.datjson'),
-  mh: require('./egwMh.datjson'),
-  ed: require('./egwEd.datjson'),
-  ew: require('./egwEw.datjson'),
-  sl: require('./egwSl.datjson'),
-  slp: require('./egwSlp.datjson'),
-  ls: require('./egwLs.datjson'),
-  t1: require('./egwT1.datjson'),
-  t2: require('./egwT2.datjson'),
-  t3: require('./egwT3.datjson'),
-  t4: require('./egwT4.datjson'),
-  t5: require('./egwT5.datjson'),
-  t6: require('./egwT6.datjson'),
-  t7: require('./egwT7.datjson'),
-  t8: require('./egwT8.datjson'),
-  t9: require('./egwT9.datjson'),
-  adventhome: require('./egwAdventHome.datjson'),
-  cet: require('./egwCet.datjson'),
-  cthbh: require('./egwCthbh.datjson'),
-  darkness: require('./egwDarkness.datjson'),
-  diet: require('./egwDiet.datjson'),
-  heavenlove: require('./egwHeavenLove.datjson'),
-  lsjw: require('./egwLsjw.datjson'),
-  mcp1: require('./egwMcp1.datjson'),
-  mcp2: require('./egwMcp2.datjson'),
-  mtyp: require('./egwMtyp.datjson'),
-  prayer: require('./egwPrayer.datjson'),
-  sg1: require('./egwSg1.datjson'),
-  sg2: require('./egwSg2.datjson'),
-  sg3: require('./egwSg3.datjson'),
-  sg4: require('./egwSg4.datjson'),
-  sm3: require('./egwSm3.datjson'),
-  solemnappeal: require('./egwSolemnAppeal.datjson'),
-  ste: require('./egwSte.datjson'),
-  temperance: require('./egwTemperance.datjson'),
-  truerevival: require('./egwTrueRevival.datjson'),
-  tsbad: require('./egwTsbad.datjson'),
-  tssw: require('./egwTssw.datjson'),
-  voicesong: require('./egwVoiceSong.datjson'),
-  cptns: require('./egwCptns.datjson'),
-  evangelism: require('./egwEvangelism.datjson'),
-  sdabc7a: require('./egwSdabc7a.datjson'),
-};
-
-// One-time migration: copies every book out of its .datjson asset and into the
-// egw_chapters table, the same pattern loadFullBible.ts uses for Bible translations.
-// Reading straight from SQLite from then on is both faster (no per-open asset copy +
-// megabyte-scale JSON.parse) and more reliable — the .datjson/expo-asset path had no
-// error recovery and could leave a book stuck "loading" forever if a single read failed.
 const INSERT_BATCH_SIZE = 50;
 
-export async function loadEgwBooksIfNeeded(db: SQLiteDatabase): Promise<void> {
-  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) as n FROM egw_chapters');
-  if ((row?.n ?? 0) > 0) return;
-
+export async function insertEgwBook(db: SQLiteDatabase, book: EgwBook): Promise<void> {
+  const meta = EGW_BOOK_LIST.find((b) => b.code === book.code);
+  const title = meta?.title ?? book.title;
   await db.withTransactionAsync(async () => {
-    for (const { code, title } of EGW_BOOK_LIST) {
-      const moduleId = BOOK_MODULES[code];
-      if (moduleId === undefined) continue;
-      let book: EgwBook;
-      try {
-        book = await loadJsonAsset<EgwBook>(moduleId);
-      } catch {
-        // Skip a book that genuinely fails to load rather than aborting every other
-        // book's migration. Since the top-of-function check only reruns this whole
-        // migration while egw_chapters is completely empty, a book that fails here stays
-        // missing rather than being retried on a later launch — acceptable since these are
-        // bundled assets that should always be present.
-        continue;
-      }
-      for (let i = 0; i < book.chapters.length; i += INSERT_BATCH_SIZE) {
-        const chunk = book.chapters.slice(i, i + INSERT_BATCH_SIZE);
-        const placeholders = chunk.map(() => '(?,?,?,?,?)').join(',');
-        const params = chunk.flatMap((c) => [code, title, c.number, c.title, c.content]);
-        await db.runAsync(
-          `INSERT OR IGNORE INTO egw_chapters (book_code, book_title, chapter_number, chapter_title, content) VALUES ${placeholders}`,
-          params
-        );
-      }
+    await db.runAsync('DELETE FROM egw_chapters WHERE book_code = ?', book.code);
+    for (let i = 0; i < book.chapters.length; i += INSERT_BATCH_SIZE) {
+      const chunk = book.chapters.slice(i, i + INSERT_BATCH_SIZE);
+      const placeholders = chunk.map(() => '(?,?,?,?,?)').join(',');
+      const params = chunk.flatMap((c) => [book.code, title, c.number, c.title, c.content]);
+      await db.runAsync(
+        `INSERT INTO egw_chapters (book_code, book_title, chapter_number, chapter_title, content) VALUES ${placeholders}`,
+        params
+      );
     }
   });
 }

@@ -29,7 +29,7 @@ type FloatingTabBarProps = {
   };
 };
 
-export const FLOATING_TAB_BAR_HEIGHT = 56;
+export const FLOATING_TAB_BAR_HEIGHT = 64;
 
 export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBarProps) {
   const theme = useTheme();
@@ -40,7 +40,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
   const { visible: scrollVisible } = useTabBarVisibility();
   const visible = isTabBarShown(pathname, scrollVisible, segments as string[], tablet);
 
-  const hidePhone = FLOATING_TAB_BAR_HEIGHT + insets.bottom + 12;
+  const hidePhone = FLOATING_TAB_BAR_HEIGHT + insets.bottom + 30;
   const hideTablet = TABLET_RAIL_WIDTH + TABLET_RAIL_MARGIN + insets.left + 24;
   const hidden = useSharedValue(visible ? 0 : 1);
 
@@ -93,9 +93,9 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
               }
             : {
                 flex: focused ? 1.8 : 1,
-                height: 44,
+                height: 50,
                 marginHorizontal: 2,
-                borderRadius: 22,
+                borderRadius: 25,
                 overflow: 'hidden',
                 backgroundColor: focused ? theme.colors.primarySoft : 'transparent',
               }
@@ -171,13 +171,14 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
       style={[
         {
           position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          paddingBottom: insets.bottom,
+          left: 16,
+          right: 16,
+          bottom: insets.bottom + 6,
+          borderRadius: 32,
           backgroundColor: theme.colors.surface,
-          borderTopWidth: 1,
-          borderTopColor: theme.colors.border,
+          borderWidth: 1.5,
+          borderColor: theme.colors.border,
+          ...theme.shadow.floating,
         },
         phoneStyle,
       ]}
@@ -187,7 +188,9 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
           height: FLOATING_TAB_BAR_HEIGHT,
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: 6,
+          paddingHorizontal: 8,
+          borderRadius: 30,
+          overflow: 'hidden',
         }}
       >
         {items}

@@ -14,5 +14,12 @@ const HERO_IMAGES: Record<TimeOfDay, number> = {
 type Props = { size?: number; timeOfDay: TimeOfDay };
 
 export function DashboardHeroArt({ size = 110, timeOfDay }: Props) {
-  return <Image source={HERO_IMAGES[timeOfDay]} style={{ width: size, height: size }} resizeMode="contain" />;
+  return (
+    <Image
+      source={HERO_IMAGES[timeOfDay]}
+      style={{ width: size, height: size }}
+      resizeMode="contain"
+      accessibilityIgnoresInvertColors
+    />
+  );
 }

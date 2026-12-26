@@ -1,7 +1,14 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 import { deletePdfLesson, SabbathPdfFile, savePdfLesson } from '@/database/sabbathPdfLessons';
-import { fetchText, parseYamlScalars, quarterCodeForDate, REPO_ROOT, shiftQuarter } from './sabbathSchoolSync';
+import {
+  fetchTextDetailed,
+  parseYamlScalars,
+  quarterCodeForDate,
+  REPO_ROOT,
+  shiftQuarter,
+  wait,
+} from './sabbathSchoolSync';
 
 // Cornerstone Connections and Junior PowerPoints are published as PDFs, not the day-by-day
 // text format services/sabbathSchoolSync.ts handles — see the comment on SABBATH_AGE_DIVISIONS
@@ -63,13 +70,29 @@ function quarterUrlParams(code: string): { year: string; q: string; yy: string }
   return { year, q: String(Number(qStr)), yy: year.slice(2) };
 }
 
+// expo-file-system's native download client gives up after a short idle stretch, which
+// slow mobile connections can trigger mid-transfer. Retry a few times with backoff
+// before reporting a failure, and clean up any partial file left behind.
+const PDF_DOWNLOAD_ATTEMPTS = 3;
+const PDF_RETRY_DELAY_MS = 1500;
+
 async function downloadOne(url: string, destination: File): Promise<boolean> {
-  try {
-    await File.downloadFileAsync(url, destination, { idempotent: true });
-    return true;
-  } catch {
-    return false;
+  for (let attempt = 1; attempt <= PDF_DOWNLOAD_ATTEMPTS; attempt++) {
+    try {
+      await File.downloadFileAsync(url, destination, { idempotent: true });
+      return true;
+    } catch {
+      if (destination.exists) {
+        try {
+          destination.delete();
+        } catch {
+          // ignore cleanup failure
+        }
+      }
+      if (attempt < PDF_DOWNLOAD_ATTEMPTS) await wait(PDF_RETRY_DELAY_MS * attempt);
+    }
   }
+  return false;
 }
 
 async function downloadQuarterPdfs(
@@ -144,9 +167,12 @@ export function syncPdfDivision(
       let candidate = code;
       for (let i = 0; i <= TRANSLATION_LAG_LOOKBACK; i++) {
         setProgress({ current: 0, total: 0, label: `Checking ${candidate}…` });
-        const infoRaw = await fetchText(`${REPO_ROOT}/en/${candidate}${division}/info.yml`);
-        if (infoRaw) {
-          const info = parseYamlScalars(infoRaw);
+        const infoResult = await fetchTextDetailed(`${REPO_ROOT}/en/${candidate}${division}/info.yml`);
+        if (infoResult.kind === 'error') {
+          return { synced: false, reason: 'Connection interrupted. Try again.' };
+        }
+        if (infoResult.kind === 'ok') {
+          const info = parseYamlScalars(infoResult.text);
           const ok = await downloadQuarterPdfs(db, division, config, candidate, info);
           if (ok) return { synced: true, code: candidate };
         }

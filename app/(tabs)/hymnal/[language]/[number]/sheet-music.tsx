@@ -1,14 +1,15 @@
-import React, { useCallback, useLayoutEffect, useState } from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
-import { Pause, Play } from '@/components/ui/Icon';
+import { Download, Pause, Play } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { getHymn, HymnalLanguage } from '@/database/hymnal';
-import { getHymnAudioModule, hasHymnAudio } from '@/database/hymnAudioAssets';
-import { getHymnSheetMusicModules } from '@/database/hymnSheetMusicAssets';
-import { resolveAssetUri } from '@/database/resolveAssetUri';
+import { getHymnAudioUri, hasHymnAudio, isHymnAudioOffered } from '@/database/hymnAudioAssets';
+import { getHymnSheetMusicUris, hasHymnSheetMusic, isHymnSheetOffered } from '@/database/hymnSheetMusicAssets';
+import { useAssetDownloads } from '@/hooks/useAssetDownloads';
+import { enqueueHymnAudio, enqueueHymnSheet } from '@/services/assetDownloads';
 import { useAudioPlayerContext } from '@/contexts/AudioPlayerProvider';
 import { showAlert } from '@/components/ui/AppAlert';
 import { PageLoader } from '@/components/ui/PageLoader';
@@ -23,20 +24,30 @@ export default function HymnSheetMusicScreen() {
   const lang = language ?? 'english';
   const num = Number(number);
   const hymn = getHymn(lang, num);
-  const pages = getHymnSheetMusicModules(num);
+  const assets = useAssetDownloads();
+  const pages = getHymnSheetMusicUris(num);
+  const sheetReady = hasHymnSheetMusic(num);
+  const sheetOffered = isHymnSheetOffered(num);
+  const audioReady = hasHymnAudio(num);
+  const audioOffered = isHymnAudioOffered(num);
+  const audioBusy = assets.isQueued(`hymn-audio:${num}`) || assets.current?.id === `hymn-audio:${num}`;
   const { nowPlaying, playing, play, pause, resume } = useAudioPlayerContext();
-  // Zoomed-in pinch/pan needs the outer ScrollView's own scroll disabled, or the two gesture
-  // recognizers fight and the page jumps around instead of panning — tracked per page since
-  // more than one can be visible in the stacked list at once.
   const [zoomedPages, setZoomedPages] = useState<Record<number, boolean>>({});
   const anyPageZoomed = Object.values(zoomedPages).some(Boolean);
 
-  // Same tune is shared across every language (see database/hymnAudioAssets.ts), so identify
-  // "is this hymn the one playing" by number rather than by the language-specific title.
+  useEffect(() => {
+    if (sheetOffered && !sheetReady) enqueueHymnSheet(num);
+    if (audioOffered && !audioReady) enqueueHymnAudio(num);
+  }, [num, sheetOffered, sheetReady, audioOffered, audioReady]);
+
   const isThisPlaying = !!nowPlaying && nowPlaying.title.startsWith(`${num}.`);
 
   const handlePlay = useCallback(async () => {
-    if (!hasHymnAudio(num)) {
+    if (!audioReady) {
+      if (audioOffered) {
+        enqueueHymnAudio(num);
+        return;
+      }
       showAlert('Audio not available', "This hymn doesn't have a tune recording yet.");
       return;
     }
@@ -45,13 +56,13 @@ export default function HymnSheetMusicScreen() {
       else resume();
       return;
     }
-    try {
-      const uri = await resolveAssetUri(getHymnAudioModule(num)!);
-      play(uri, `${num}. ${hymn?.title ?? ''}`, []);
-    } catch {
+    const uri = getHymnAudioUri(num);
+    if (!uri) {
       showAlert("Couldn't play", 'Something went wrong loading this hymn tune.');
+      return;
     }
-  }, [num, hymn, isThisPlaying, playing, play, pause, resume]);
+    play(uri, `${num}. ${hymn?.title ?? ''}`, []);
+  }, [num, hymn, isThisPlaying, playing, play, pause, resume, audioReady, audioOffered]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -60,13 +71,19 @@ export default function HymnSheetMusicScreen() {
         <PressableScale onPress={handlePlay} style={{ padding: theme.spacing.xs }}>
           {isThisPlaying && playing ? (
             <Pause size={20} color={theme.colors.primary} strokeWidth={1.75} />
+          ) : audioBusy ? (
+            <Download size={20} color={theme.colors.primary} strokeWidth={1.75} />
           ) : (
-            <Play size={20} color={isThisPlaying ? theme.colors.primary : theme.colors.text} strokeWidth={1.75} />
+            <Play
+              size={20}
+              color={isThisPlaying ? theme.colors.primary : audioReady ? theme.colors.text : theme.colors.textFaint}
+              strokeWidth={1.75}
+            />
           )}
         </PressableScale>
       ),
     });
-  }, [navigation, hymn, theme, handlePlay, isThisPlaying, playing]);
+  }, [navigation, hymn, theme, handlePlay, isThisPlaying, playing, audioBusy, audioReady]);
 
   if (!hymn) return <PageLoader />;
 
@@ -77,36 +94,43 @@ export default function HymnSheetMusicScreen() {
         contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl, gap: theme.spacing.md }}
       >
         {!pages || pages.length === 0 ? (
-          <Body style={{ color: theme.colors.textMuted, textAlign: 'center', marginTop: theme.spacing.xxl }}>
-            No sheet music available for this hymn yet.
-          </Body>
+          <View style={{ alignItems: 'center', marginTop: theme.spacing.xxl, gap: theme.spacing.md }}>
+            {sheetOffered && !sheetReady ? (
+              <>
+                <ActivityIndicator color={theme.colors.primary} />
+                <Body style={{ color: theme.colors.textMuted, textAlign: 'center' }}>
+                  Downloading sheet music…
+                </Body>
+              </>
+            ) : (
+              <Body style={{ color: theme.colors.textMuted, textAlign: 'center' }}>
+                No sheet music available for this hymn yet.
+              </Body>
+            )}
+          </View>
         ) : (
           <>
             <Body style={{ color: theme.colors.textMuted, textAlign: 'center', fontSize: theme.fontSize.xs }}>
               Pinch or double-tap a page to zoom in
             </Body>
-            {pages.map((mod, i) => {
-              const source = Image.resolveAssetSource(mod);
-              const aspectRatio = source && source.height ? source.width / source.height : 0.77;
-              return (
-                <View
-                  key={i}
-                  style={{
-                    width: '100%',
-                    aspectRatio,
-                    borderRadius: theme.radius.sm,
-                    backgroundColor: '#ffffff',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <ZoomableImage
-                    source={mod}
-                    style={{ width: '100%', height: '100%' }}
-                    onZoomChange={(zoomed) => setZoomedPages((prev) => ({ ...prev, [i]: zoomed }))}
-                  />
-                </View>
-              );
-            })}
+            {pages.map((uri, i) => (
+              <View
+                key={uri}
+                style={{
+                  width: '100%',
+                  aspectRatio: 0.77,
+                  borderRadius: theme.radius.sm,
+                  backgroundColor: '#ffffff',
+                  overflow: 'hidden',
+                }}
+              >
+                <ZoomableImage
+                  source={{ uri }}
+                  style={{ width: '100%', height: '100%' }}
+                  onZoomChange={(zoomed) => setZoomedPages((prev) => ({ ...prev, [i]: zoomed }))}
+                />
+              </View>
+            ))}
           </>
         )}
       </ScrollView>

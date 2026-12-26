@@ -1,12 +1,14 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { ChevronRight } from '@/components/ui/Icon';
+import { ChevronRight, Download } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { EgwBook, getEgwBook } from '@/database/egwBooks';
+import { EGW_BOOK_LIST, EgwBook, getEgwBook } from '@/database/egwBooks';
+import { useAssetDownloads } from '@/hooks/useAssetDownloads';
+import { enqueueEgwBook } from '@/services/assetDownloads';
 import { useHeaderSearch } from '@/components/navigation/useHeaderSearch';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -19,16 +21,29 @@ export default function EgwChapterListScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const [book, setBook] = useState<EgwBook | undefined>(undefined);
   const [failed, setFailed] = useState(false);
+  const [missing, setMissing] = useState(false);
   const query = useHeaderSearch('Search chapters');
   const [retryToken, setRetryToken] = useState(0);
+  const assets = useAssetDownloads();
+  const ready = !assets.hydrated || assets.isEgwReady(code ?? '');
+  const busy = assets.isQueued(`egw:${code}`) || assets.current?.id === `egw:${code}`;
+  const title = EGW_BOOK_LIST.find((b) => b.code === code)?.title ?? '';
+
+  useEffect(() => {
+    if (!code || !assets.hydrated || ready) return;
+    enqueueEgwBook(code);
+  }, [code, ready, assets.hydrated]);
 
   useEffect(() => {
     let cancelled = false;
     setBook(undefined);
     setFailed(false);
+    setMissing(false);
     getEgwBook(db, code ?? '')
       .then((b) => {
-        if (!cancelled) setBook(b);
+        if (cancelled) return;
+        if (b) setBook(b);
+        else setMissing(true);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -36,7 +51,7 @@ export default function EgwChapterListScreen() {
     return () => {
       cancelled = true;
     };
-  }, [db, code, retryToken]);
+  }, [db, code, retryToken, ready]);
 
   const chapters = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -45,8 +60,8 @@ export default function EgwChapterListScreen() {
   }, [book, query]);
 
   useLayoutEffect(() => {
-    navigation.setOptions({ title: book?.title ?? '' });
-  }, [navigation, book]);
+    navigation.setOptions({ title: book?.title ?? title });
+  }, [navigation, book, title]);
 
   if (failed) {
     return (
@@ -57,6 +72,29 @@ export default function EgwChapterListScreen() {
         <PressableScale onPress={() => setRetryToken((n) => n + 1)}>
           <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold }}>Try again</Body>
         </PressableScale>
+      </SafeAreaView>
+    );
+  }
+
+  if (missing && !book) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg }}>
+        <Body style={{ color: theme.colors.textMuted, textAlign: 'center', marginBottom: theme.spacing.md }}>
+          {busy ? 'Downloading this book for offline reading…' : 'This book is not on your device yet.'}
+        </Body>
+        {busy ? (
+          <ActivityIndicator color={theme.colors.primary} />
+        ) : (
+          <PressableScale
+            onPress={() => {
+              if (code) assets.enqueueEgwBook(code);
+            }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}
+          >
+            <Download size={18} color={theme.colors.primary} strokeWidth={2} />
+            <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold }}>Download</Body>
+          </PressableScale>
+        )}
       </SafeAreaView>
     );
   }
