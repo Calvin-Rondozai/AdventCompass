@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   FlatList,
   Image,
   LayoutChangeEvent,
@@ -9,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 
 import { ChevronRight } from '@/components/ui/Icon';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -76,6 +77,9 @@ function shortSummary(body: string, max = 150): string {
 
 export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
   const theme = useTheme();
+  const isFocused = useIsFocused();
+  const [appState, setAppState] = useState(AppState.currentState);
+  const active = isFocused && appState === 'active';
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [timerNonce, setTimerNonce] = useState(0);
@@ -85,20 +89,36 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
   const offsetRef = useRef(0);
   const draggingRef = useRef(false);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const programmaticTargetRef = useRef<number | null>(null);
 
+  const verseText = verse?.text ?? '';
+  const verseRef = verse ? `${verse.book} ${verse.chapter}:${verse.verse}` : '';
+  const hasLesson = Boolean(sabbathLesson);
+  const lessonWeek = sabbathLesson?.week ?? 0;
+  const lessonTitle = sabbathLesson?.lessonTitle ?? '';
+  const lessonDayTitle = sabbathLesson?.dayTitle ?? '';
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', setAppState);
+    return () => sub.remove();
+  }, []);
+
+  // Primitive deps keep the same slide objects (and therefore the same FlatList data)
+  // when a focus/interval refresh returns an equal verse or lesson object. That avoids
+  // re-rendering every card (and their images) when switching back to Home.
   const slides = useMemo<Slide[]>(() => {
-    const verseWords = verse ? verse.text.trim().split(/\s+/).filter(Boolean).length : 20;
+    const words = verseText.trim() ? verseText.trim().split(/\s+/).filter(Boolean).length : 20;
     const verseDurationMs = Math.max(
       MIN_VERSE_MS,
-      Math.min(MAX_VERSE_MS, 4000 + verseWords * 280)
+      Math.min(MAX_VERSE_MS, 4000 + words * 280)
     );
     return [
       {
         id: 'verse',
         image: IMAGES[0],
         kicker: 'Verse of the Day',
-        body: verse ? verse.text : 'Loading today’s verse…',
-        footer: verse ? `${verse.book} ${verse.chapter}:${verse.verse}` : '',
+        body: verseText || 'Loading today’s verse…',
+        footer: verseRef,
         route: 'verse',
         durationMs: verseDurationMs,
       },
@@ -115,13 +135,13 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
       {
         id: 'sabbath',
         image: IMAGES[2],
-        kicker: sabbathLesson ? `Adult Sabbath School · Lesson ${sabbathLesson.week}` : 'Adult Sabbath School',
-        title: sabbathLesson ? sabbathLesson.lessonTitle : undefined,
-        body: sabbathLesson
-          ? sabbathLesson.dayTitle || 'Open this week’s lesson'
+        kicker: hasLesson ? `Adult Sabbath School · Lesson ${lessonWeek}` : 'Adult Sabbath School',
+        title: hasLesson ? lessonTitle : undefined,
+        body: hasLesson
+          ? lessonDayTitle || 'Open this week’s lesson'
           : 'No lesson downloaded yet. Open Sabbath School to download this quarter.',
-        footer: sabbathLesson ? 'Read this week’s lesson' : 'Open Sabbath School',
-        route: sabbathLesson ? 'sabbath' : 'sabbath-home',
+        footer: hasLesson ? 'Read this week’s lesson' : 'Open Sabbath School',
+        route: hasLesson ? 'sabbath' : 'sabbath-home',
         durationMs: DEFAULT_SLIDE_MS,
       },
       {
@@ -143,7 +163,7 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
         durationMs: DEFAULT_SLIDE_MS,
       },
     ];
-  }, [verse, devotional, sabbathLesson]);
+  }, [verseText, verseRef, hasLesson, lessonWeek, lessonTitle, lessonDayTitle, devotional]);
 
   const slideCount = slides.length;
 
@@ -175,6 +195,7 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
       if (!width || slideCount === 0) return;
       clearSettleTimer();
       draggingRef.current = false;
+      programmaticTargetRef.current = null;
 
       const n = slideCount;
       let pos = Math.round(offsetX / width);
@@ -191,12 +212,10 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
         real = 0;
       }
 
+      posRef.current = target;
+      offsetRef.current = target * width;
       if (target !== pos) {
-        posRef.current = target;
-        offsetRef.current = target * width;
         listRef.current?.scrollToOffset({ offset: target * width, animated: false });
-      } else {
-        posRef.current = pos;
       }
 
       if (real !== indexRef.current) {
@@ -213,16 +232,82 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
     return () => clearSettleTimer();
   }, [clearSettleTimer]);
 
+  // Pause the auto-advance while Home is blurred or the app is in the background —
+  // otherwise timers fire in a burst on return and leave a scroll animation half-done.
+  useEffect(() => {
+    if (active) return;
+    clearSettleTimer();
+    draggingRef.current = false;
+    programmaticTargetRef.current = null;
+  }, [active, clearSettleTimer]);
+
+  // Put the list back on the real slide at the current pixel offset. Called when Home
+  // regains focus/resizes and again after the native view reattaches, so returning from
+  // another screen never leaves the carousel sitting on a clone/blank edge or stuck.
+  const snapToCurrent = useCallback(() => {
+    if (!active || !width || slideCount === 0) return;
+    const n = slideCount;
+    let pos = Math.round(posRef.current);
+    if (!Number.isFinite(pos)) pos = 1;
+    pos = Math.max(1, Math.min(n, pos));
+    posRef.current = pos;
+    offsetRef.current = pos * width;
+    draggingRef.current = false;
+    programmaticTargetRef.current = null;
+    clearSettleTimer();
+    listRef.current?.scrollToOffset({ offset: pos * width, animated: false });
+    const real = pos - 1;
+    if (real !== indexRef.current) {
+      indexRef.current = real;
+      setIndex(real);
+    }
+  }, [active, width, slideCount, clearSettleTimer]);
+
+  // Re-snap to the real slide whenever the carousel becomes active again, the window
+  // width changes (rotation, split-screen, returning from another app window), or the
+  // list remeasures. The FlatList keeps the old pixel offset while card widths change,
+  // which otherwise shows a half-swipe/blank edge for a frame.
+  useLayoutEffect(() => {
+    if (!active || !width || slideCount === 0) return;
+    snapToCurrent();
+    // Android detaches inactive tab views; when Home reattaches, the native ScrollView
+    // can briefly reset before the first layout pass. Re-assert the offset after the tab
+    // transition settles too (skipped if the user already started dragging).
+    const raf = requestAnimationFrame(() => {
+      if (!draggingRef.current) snapToCurrent();
+    });
+    const first = setTimeout(() => {
+      if (!draggingRef.current) snapToCurrent();
+    }, 120);
+    const second = setTimeout(() => {
+      if (!draggingRef.current) snapToCurrent();
+    }, 360);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(first);
+      clearTimeout(second);
+    };
+  }, [active, width, slideCount, snapToCurrent]);
+
   // One timer per slide instead of a fixed interval, so the Verse of the Day holds
   // longer and a manual swipe always gets the full duration of the card it lands on.
   useEffect(() => {
-    if (!width || slideCount === 0) return;
+    if (!active || !width || slideCount === 0) return;
     const current = slides[Math.min(indexRef.current, slideCount - 1)];
     const delay = current?.durationMs ?? DEFAULT_SLIDE_MS;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const timer = setTimeout(() => {
-      if (draggingRef.current) return; // drag in progress; finishSettle will reschedule
+      if (draggingRef.current) {
+        // A drag was interrupted before its end event arrived (screen change, frozen tab,
+        // cancelled gesture). Re-check shortly instead of silently abandoning auto-advance
+        // and leaving the carousel stuck on this card forever.
+        retryTimer = setTimeout(() => setTimerNonce((v) => v + 1), 500);
+        return;
+      }
       const nextPos = Math.min(posRef.current + 1, slideCount + 1);
       posRef.current = nextPos;
+      const targetOffset = nextPos * width;
+      programmaticTargetRef.current = targetOffset;
 
       // Update the dot/timer optimistically; finishSettle confirms once motion stops.
       const real = (nextPos - 1) % slideCount;
@@ -231,14 +316,17 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
         setIndex(real);
       }
 
-      listRef.current?.scrollToOffset({ offset: nextPos * width, animated: true });
+      listRef.current?.scrollToOffset({ offset: targetOffset, animated: true });
       clearSettleTimer();
       settleTimer.current = setTimeout(() => {
-        finishSettle(offsetRef.current);
+        finishSettle(programmaticTargetRef.current ?? offsetRef.current);
       }, PROGRAMMATIC_SETTLE_FALLBACK_MS);
     }, delay);
-    return () => clearTimeout(timer);
-  }, [index, timerNonce, width, slideCount, slides, clearSettleTimer, finishSettle]);
+    return () => {
+      clearTimeout(timer);
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [active, index, timerNonce, width, slideCount, slides, clearSettleTimer, finishSettle]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const next = Math.round(e.nativeEvent.layout.width);
@@ -272,8 +360,8 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
     finishSettle(e.nativeEvent.contentOffset.x);
   };
 
-  const open = () => {
-    const slide = slides[index];
+  const open = useCallback(() => {
+    const slide = slides[indexRef.current];
     if (slide?.route === 'verse' && verse) {
       router.push({ pathname: '/bible/[book]/[chapter]', params: { book: verse.book, chapter: String(verse.chapter) } });
     } else if (slide?.route === 'sabbath' && sabbathLesson) {
@@ -286,9 +374,9 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
     } else if (slide?.route === 'devotional') {
       router.push('/more/devotional');
     }
-  };
+  }, [slides, verse, sabbathLesson]);
 
-  const renderSlide = ({ item }: { item: LoopSlide }) => {
+  const renderSlide = useCallback(({ item }: { item: LoopSlide }) => {
     const bodySize =
       item.route === 'verse'
         ? item.body.length > 260
@@ -382,7 +470,7 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
         </View>
       </PressableScale>
     );
-  };
+  }, [width, cardHeight, theme, open]);
 
   return (
     <View onLayout={onLayout}>
@@ -392,6 +480,8 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
           data={loopSlides}
           horizontal
           pagingEnabled
+          nestedScrollEnabled
+          disableIntervalMomentum
           decelerationRate="fast"
           showsHorizontalScrollIndicator={false}
           keyExtractor={(item) => item.loopKey}
@@ -404,6 +494,9 @@ export function DailyCarousel({ verse, devotional, sabbathLesson }: Props) {
           onScrollEndDrag={onScrollEndDrag}
           onMomentumScrollBegin={onMomentumScrollBegin}
           onMomentumScrollEnd={onMomentumScrollEnd}
+          onContentSizeChange={() => {
+            if (active && !draggingRef.current) snapToCurrent();
+          }}
           initialNumToRender={loopSlides.length}
           windowSize={loopSlides.length + 1}
           removeClippedSubviews={false}

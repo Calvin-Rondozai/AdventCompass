@@ -86,6 +86,9 @@ export function HighlightableText({
 }: Props) {
   const theme = useTheme();
   const swatchHex = HIGHLIGHT_HEX[theme.scheme];
+  // Fall back to the theme's text color (white in dark mode) so no caller can
+  // accidentally leave word nodes on React Native's default black.
+  const baseTextColor = textStyle?.color ?? theme.colors.text;
   const words = useMemo(() => tokenizeWords(text), [text]);
   const refs = useMemo(() => findScriptureRefs(text), [text]);
 
@@ -317,10 +320,11 @@ export function HighlightableText({
                   if (idx === words.length - 1) setLayoutTick((n) => n + 1);
                 }}
                 style={[
+                  { color: baseTextColor },
                   textStyle,
                   extraStyle,
                   {
-                    color: ref ? linkColor : extraStyle?.color ?? textStyle?.color,
+                    color: ref ? linkColor : extraStyle?.color ?? baseTextColor,
                     textDecorationLine: ref ? 'underline' : 'none',
                   },
                 ]}

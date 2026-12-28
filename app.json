@@ -16,6 +16,13 @@
     "android": {
       "package": "com.rondozaicalvin.adventcompass",
       "versionCode": 3,
+      "permissions": [
+        "ACCESS_NETWORK_STATE",
+        "WAKE_LOCK",
+        "RECEIVE_BOOT_COMPLETED",
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#25516C",
         "foregroundImage": "./assets/icon-adaptive-fg.png"
@@ -73,6 +80,28 @@
         "react-native-android-widget",
         {
           "widgets": [
+            {
+              "name": "VerseOfTheDay",
+              "label": "Verse of the Day",
+              "description": "Today's verse on a picture background with its reference.",
+              "targetCellWidth": 3,
+              "targetCellHeight": 3,
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "SabbathSchool",
+              "label": "Sabbath School",
+              "description": "This week's Sabbath School lesson title on a picture background.",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "minWidth": "110dp",
+              "minHeight": "40dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
             {
               "name": "WaterTank",
               "label": "Water Tank",

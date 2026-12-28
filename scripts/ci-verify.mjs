@@ -65,7 +65,6 @@ if (!read('metro.config.js').includes('datjson')) {
 
 const assetSources = [
   'database/loadFullBible.ts',
-  'database/egwBooks.ts',
   'database/sdaCommentary.ts',
   'database/hymnal.ts',
   'database/childrensSermons.ts',
@@ -75,11 +74,21 @@ const assetSources = [
 
 for (const source of assetSources) {
   const modules = requiredModules(source);
-  if (modules.length === 0) fail(`${source} has no require('./…') bundled assets`);
+  if (modules.length === 0) fail(`${source} has no require('./...') bundled assets`);
   for (const file of modules) {
     if (!fs.existsSync(file)) {
       fail(`missing bundled offline asset: ${path.relative(root, file)} (from ${source})`);
     }
+  }
+}
+
+// Offline AI was removed in favor of the online Groq-backed assistant only.
+if (pkg.dependencies['llama.rn']) {
+  fail('package.json must not include llama.rn (offline AI was removed)');
+}
+for (const rel of ['services/aiModel.ts', 'services/llm.ts', 'services/aiSettings.ts']) {
+  if (exists(rel)) {
+    fail(`${rel} should be removed (offline AI was removed)`);
   }
 }
 

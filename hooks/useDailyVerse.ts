@@ -20,13 +20,29 @@ export function useDailyVerse() {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      load().then((v) => {
-        if (!cancelled) setVerse(v);
-      });
-      const id = setInterval(() => {
-        load().then((v) => {
-          if (!cancelled) setVerse(v);
+      const apply = (next: Awaited<ReturnType<typeof getDailyVerse>>) => {
+        if (cancelled) return;
+        // Keep the previous object when the text is unchanged so Home (and its
+        // carousel) don't re-render every focus/minute for identical data.
+        setVerse((prev) => {
+          if (prev === next) return prev;
+          if (
+            prev &&
+            next &&
+            prev.translation === next.translation &&
+            prev.book === next.book &&
+            prev.chapter === next.chapter &&
+            prev.verse === next.verse &&
+            prev.text === next.text
+          ) {
+            return prev;
+          }
+          return next;
         });
+      };
+      load().then(apply);
+      const id = setInterval(() => {
+        load().then(apply);
       }, 60_000);
       return () => {
         cancelled = true;

@@ -312,14 +312,13 @@ async function fetchQuarter(
   };
 }
 
-export type SyncResult = { synced: boolean; code?: string; reason?: string };
+export type SyncResult = { synced: boolean; code?: string; reason?: string; retry?: boolean };
 
-// Called on app launch/foreground and from the manual Update button — the standard
-// edition, in English and chiShona (the two defaults everyone gets automatically). Other
-// editions (e.g. Easy Reading) are opt-in downloads via syncSpecificQuarter, triggered
-// from the language picker, never automatically. Only ever moves forward: the current
-// quarter and the next one — past quarters are never auto-downloaded, only kept if
-// already on the device.
+// Called on app launch/foreground, from the manual Update button, and from the background
+// sync pass — the standard edition in English and chiShona. Other editions (Easy Reading,
+// InVerse) are downloaded via syncSpecificQuarter by the background sync pass and the
+// language picker. Only ever moves forward: the current quarter and the next one — past
+// quarters are never auto-downloaded, only kept if already on the device.
 export function syncSabbathSchool(db: SQLiteDatabase, options: { force?: boolean } = {}): Promise<SyncResult> {
   if (syncTask) return syncTask;
 
@@ -344,6 +343,7 @@ export function syncSabbathSchool(db: SQLiteDatabase, options: { force?: boolean
       const totalDays = pending.length * WEEKS_PER_QUARTER * DAYS_PER_WEEK;
       let doneDays = 0;
       let syncedAny = false;
+      let needsRetry = false;
       if (totalDays > 0) setSyncProgress({ current: 0, total: totalDays, label: 'Downloading lessons…' });
 
       for (const { lang, code } of pending) {
@@ -351,6 +351,10 @@ export function syncSabbathSchool(db: SQLiteDatabase, options: { force?: boolean
           doneDays += 1;
           setSyncProgress({ current: doneDays, total: totalDays, label: 'Downloading lessons…' });
         });
+        if (result.state === 'error') {
+          needsRetry = true;
+          continue;
+        }
         if (result.state !== 'ok') continue;
         await saveQuarter(db, result.data);
         syncedAny = true;
@@ -358,9 +362,9 @@ export function syncSabbathSchool(db: SQLiteDatabase, options: { force?: boolean
 
       if (syncedAny) {
         await setKv(db, LAST_SYNC_KEY, new Date().toISOString());
-        return { synced: true };
+        return { synced: true, retry: needsRetry };
       }
-      return { synced: false, reason: 'No new quarter available or offline' };
+      return { synced: false, reason: 'No new quarter available or offline', retry: needsRetry };
     } finally {
       endPriorityDownload();
       syncTask = null;
@@ -406,7 +410,7 @@ export function syncSpecificQuarter(
         if (result.state === 'error') {
           // Don't fall back to an older quarter just because this connection stalled —
           // report the failure so the user can simply try again.
-          return { synced: false, reason: 'Connection interrupted. Try again.' };
+          return { synced: false, reason: 'Connection interrupted. Try again.', retry: true };
         }
         if (result.state === 'ok') {
           await saveQuarter(db, result.data);

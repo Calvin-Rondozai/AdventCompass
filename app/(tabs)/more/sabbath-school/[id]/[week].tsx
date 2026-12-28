@@ -257,7 +257,7 @@ export default function SabbathLessonReaderScreen() {
       content = table ? (
         <LessonTable header={table.header} rows={table.rows} />
       ) : (
-        <Body style={{ marginBottom: theme.spacing.sm, textAlign: 'justify' }}>{block.text}</Body>
+        <Body style={{ color: theme.colors.text, marginBottom: theme.spacing.sm, textAlign: 'justify' }}>{block.text}</Body>
       );
     } else if (block.type === 'heading') {
       content = (
@@ -265,6 +265,7 @@ export default function SabbathLessonReaderScreen() {
           style={{
             fontFamily: theme.fontFamily.sansSemiBold,
             fontSize: theme.fontSize.base,
+            color: theme.colors.text,
             marginTop: theme.spacing.sm,
             marginBottom: theme.spacing.xs,
             textAlign: 'justify',
@@ -497,7 +498,7 @@ export default function SabbathLessonReaderScreen() {
               style={{ width: SCREEN_WIDTH }}
               contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl }}
             >
-              <Heading style={{ fontSize: theme.fontSize.lg, marginBottom: theme.spacing.sm, textAlign: 'justify' }}>
+              <Heading style={{ fontSize: theme.fontSize.lg, marginBottom: theme.spacing.sm, textAlign: 'justify', color: theme.colors.text }}>
                 {day.title}
               </Heading>
               {renderDayBlocks(day, isActiveDay)}

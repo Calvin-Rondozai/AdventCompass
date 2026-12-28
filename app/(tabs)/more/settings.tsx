@@ -1,12 +1,11 @@
 import React from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
   BarChart2,
   Bell,
   ChevronRight,
-  Grid3x3,
   HeartPulse,
   Monitor,
   Moon,
@@ -165,17 +164,9 @@ export default function SettingsScreen() {
             <SettingsRow
               title="Progress Report"
               Icon={BarChart2}
-              last={Platform.OS !== 'android'}
+              last
               onPress={() => router.push('/more/report')}
             />
-            {Platform.OS === 'android' ? (
-              <SettingsRow
-                title="Home Screen Widgets"
-                Icon={Grid3x3}
-                last
-                onPress={() => router.push('/more/widgets')}
-              />
-            ) : null}
           </Section>
 
           <View

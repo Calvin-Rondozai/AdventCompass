@@ -6,6 +6,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { BookMarked, BookOpen, ChevronLeft, ChevronRight, HeartHandshake, Moon, Sunrise } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
+import { goBackFromMore } from '@/utils/moreNavigation';
 import { getDevotionalOfDay, getPromptOfDay, MORNING_PROMPTS, EVENING_PROMPTS } from '@/database/devotionals';
 import { parseReference } from '@/database/bibleBooks';
 import { getVerseRange } from '@/database/bible';
@@ -61,9 +62,8 @@ export default function DevotionsScreen() {
   }, [db, translation, parsedRef]);
 
   const goBack = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/more');
-  }, []);
+    goBackFromMore(navigation);
+  }, [navigation]);
 
   // Reached both from the More menu (which has this screen underneath in its own
   // stack) and directly from the Home tab's teaser card (a cross-tab push, which

@@ -10,9 +10,10 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
   disabled?: boolean;
+  hitSlop?: number;
 };
 
-export function PressableScale({ children, onPress, onLongPress, style, scaleTo = 0.96, disabled }: Props) {
+export function PressableScale({ children, onPress, onLongPress, style, scaleTo = 0.96, disabled, hitSlop }: Props) {
   const scale = useSharedValue(1);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -23,6 +24,7 @@ export function PressableScale({ children, onPress, onLongPress, style, scaleTo 
     <Animated.View style={[animatedStyle, style]}>
       <Pressable
         disabled={disabled}
+        hitSlop={hitSlop}
         onPressIn={() => {
           scale.value = withSpring(scaleTo, { damping: 14, stiffness: 260 });
         }}

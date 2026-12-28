@@ -22,9 +22,6 @@ export function MiniPlayerBar() {
     <View
       style={{
         backgroundColor: theme.colors.surface,
-        borderTopWidth: 1,
-        borderTopColor: theme.colors.border,
-        ...theme.shadow.floating,
       }}
     >
       <View style={{ height: 2, backgroundColor: theme.colors.border }}>

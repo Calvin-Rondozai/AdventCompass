@@ -1,4 +1,5 @@
 import type React from 'react';
+import type { WidgetInfo } from 'react-native-android-widget';
 import { Platform } from 'react-native';
 
 // react-native-android-widget is an Android-only native module — requiring it
@@ -8,7 +9,7 @@ import { Platform } from 'react-native';
 // and only once.
 type RequestWidgetUpdate = (options: {
   widgetName: string;
-  renderWidget: () => Promise<React.JSX.Element>;
+  renderWidget: (widgetInfo: WidgetInfo) => Promise<React.JSX.Element> | React.JSX.Element;
 }) => Promise<void>;
 
 let requestWidgetUpdate: RequestWidgetUpdate | null = null;
@@ -29,7 +30,14 @@ export function refreshHomeWidgets(): void {
   if (!requestWidgetUpdate) return;
   // Required at call time (not statically at module load) so importing this file never
   // pulls in the widgets/ tree — and its database/expo-sqlite imports — on iOS or web.
-  const { renderWaterTank, renderWeeklyProgress } = require('@/widgets/render');
+  const {
+    renderSabbathSchool,
+    renderVerseOfTheDay,
+    renderWaterTank,
+    renderWeeklyProgress,
+  } = require('@/widgets/render');
   requestWidgetUpdate({ widgetName: 'WaterTank', renderWidget: renderWaterTank }).catch(() => {});
   requestWidgetUpdate({ widgetName: 'WeeklyProgress', renderWidget: renderWeeklyProgress }).catch(() => {});
+  requestWidgetUpdate({ widgetName: 'VerseOfTheDay', renderWidget: renderVerseOfTheDay }).catch(() => {});
+  requestWidgetUpdate({ widgetName: 'SabbathSchool', renderWidget: renderSabbathSchool }).catch(() => {});
 }

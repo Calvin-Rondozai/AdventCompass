@@ -31,7 +31,7 @@ const WEEKS_PER_QUARTER = 13;
 const TRANSLATION_LAG_LOOKBACK = 4;
 
 export type PdfSyncProgress = { current: number; total: number; label: string };
-export type PdfSyncResult = { synced: boolean; code?: string; reason?: string };
+export type PdfSyncResult = { synced: boolean; code?: string; reason?: string; retry?: boolean };
 
 // Module-level singleton, same reasoning as sabbathSchoolSync.ts's syncTask — a division's
 // PDF set is dozens of individual file downloads, and the screen that started it can be
@@ -172,11 +172,12 @@ export function syncPdfDivision(
   syncTask = (async () => {
     try {
       let candidate = code;
+      let needsRetry = false;
       for (let i = 0; i <= TRANSLATION_LAG_LOOKBACK; i++) {
         setProgress({ current: 0, total: 0, label: `Checking ${candidate}…` });
         const infoResult = await fetchTextDetailed(`${REPO_ROOT}/en/${candidate}${division}/info.yml`);
         if (infoResult.kind === 'error') {
-          return { synced: false, reason: 'Connection interrupted. Try again.' };
+          return { synced: false, reason: 'Connection interrupted. Try again.', retry: true };
         }
         if (infoResult.kind === 'ok') {
           if (await getPdfLesson(db, pdfLessonId(division, candidate))) {
@@ -185,10 +186,11 @@ export function syncPdfDivision(
           const info = parseYamlScalars(infoResult.text);
           const ok = await downloadQuarterPdfs(db, division, config, candidate, info);
           if (ok) return { synced: true, code: candidate };
+          needsRetry = true;
         }
         candidate = shiftQuarter(candidate, -1);
       }
-      return { synced: false, reason: 'Not available for this division yet' };
+      return { synced: false, reason: 'Not available for this division yet', retry: needsRetry };
     } finally {
       syncTask = null;
       syncingDivision = null;

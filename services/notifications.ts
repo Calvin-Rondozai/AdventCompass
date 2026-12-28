@@ -147,6 +147,37 @@ export async function scheduleReminderNotification(
   await setKv(db, notificationIdKey(type), id);
 }
 
+// Keeps the OS notification schedule in sync with the reminder settings: arms every
+// enabled reminder that isn't already scheduled (including the defaults that start on
+// before the user ever opens the reminders screen) and drops any whose switch is off.
+// Safe to call on launch and every foreground — it only touches missing/stale entries.
+export async function syncReminderNotifications(db: SQLiteDatabase): Promise<void> {
+  if (!Notifications) return;
+  const permissions = await Notifications.getPermissionsAsync();
+  if (!permissions.granted) return;
+
+  let scheduledIds: Set<string> | null = null;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    scheduledIds = new Set(scheduled.map((request) => request.identifier));
+  } catch {
+    scheduledIds = null;
+  }
+
+  const reminders = await getReminders(db);
+  for (const reminder of reminders) {
+    const storedId = await getKv(db, notificationIdKey(reminder.type));
+    if (!reminder.enabled) {
+      if (storedId) await cancelReminderNotification(db, reminder.type);
+      continue;
+    }
+    // If we can read the OS schedule and the stored id is still in it, leave it
+    // untouched so repeated foregrounds don't cancel and recreate every alarm.
+    if (storedId && (!scheduledIds || scheduledIds.has(storedId))) continue;
+    await scheduleReminderNotification(db, reminder.type, reminder.time);
+  }
+}
+
 // Prayer reminder bodies list current prayer-note titles, so they go stale as notes
 // change. Call this after any prayer-category note is created/edited/deleted/archived
 // to reschedule the (already-enabled) prayer reminders with fresh content.

@@ -57,13 +57,50 @@ export const EGW_BOOK_LIST: { code: string; title: string }[] = [
 
 const INSERT_BATCH_SIZE = 50;
 
+function dotLeaderCount(content: string): number {
+  return (content.match(/\. \. \./g) ?? []).length;
+}
+
+// A handful of the source books (Testimonies vols. 5-9) contain the same chapter
+// number twice because a page-break chunk mixed a table-of-contents/front-matter
+// fragment into a chapter entry. The table has a unique (book_code, chapter_number)
+// index, so inserting both made the whole book download fail. Keep the entry that
+// actually holds chapter prose (fewest table-of-contents dot leaders, then longest)
+// and drop the extraction artifact.
+export function normalizeEgwChapters(chapters: EgwChapter[]): EgwChapter[] {
+  const bestByNumber = new Map<number, EgwChapter>();
+  const bestDensity = new Map<number, number>();
+  for (const chapter of chapters) {
+    const content = chapter.content ?? '';
+    const density = content.length > 0 ? dotLeaderCount(content) / content.length : 1;
+    const current = bestByNumber.get(chapter.number);
+    if (!current) {
+      bestByNumber.set(chapter.number, chapter);
+      bestDensity.set(chapter.number, density);
+      continue;
+    }
+    const currentDensity = bestDensity.get(chapter.number) ?? 1;
+    if (
+      density < currentDensity ||
+      (density === currentDensity && content.length > (current.content ?? '').length)
+    ) {
+      bestByNumber.set(chapter.number, chapter);
+      bestDensity.set(chapter.number, density);
+    }
+  }
+  return chapters
+    .filter((chapter) => bestByNumber.get(chapter.number) === chapter)
+    .map((chapter) => ({ ...chapter, content: chapter.content ?? '' }));
+}
+
 export async function insertEgwBook(db: SQLiteDatabase, book: EgwBook): Promise<void> {
   const meta = EGW_BOOK_LIST.find((b) => b.code === book.code);
   const title = meta?.title ?? book.title;
+  const chapters = normalizeEgwChapters(book.chapters);
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM egw_chapters WHERE book_code = ?', book.code);
-    for (let i = 0; i < book.chapters.length; i += INSERT_BATCH_SIZE) {
-      const chunk = book.chapters.slice(i, i + INSERT_BATCH_SIZE);
+    for (let i = 0; i < chapters.length; i += INSERT_BATCH_SIZE) {
+      const chunk = chapters.slice(i, i + INSERT_BATCH_SIZE);
       const placeholders = chunk.map(() => '(?,?,?,?,?)').join(',');
       const params = chunk.flatMap((c) => [book.code, title, c.number, c.title, c.content]);
       await db.runAsync(

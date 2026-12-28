@@ -19,10 +19,11 @@ exists and where, not a changelog of every edit.
 - expo-sqlite for all persistent data (no AsyncStorage) — one file, `maranatha_one.db`.
   Schema in `database/schema.ts`, migrations in `database/migrate.ts` (self-healing:
   checks actual table shape, not just `PRAGMA user_version`, since hot-reload during
-  development can desync the two). First launch copies bundled `.datjson` Bible/EGW
-  assets into SQLite; Sabbath School rows are only inserted after an online download.
-  `npm run ci:verify` (GitHub Actions `CI` workflow) asserts those bundled files still
-  exist and that `README.md` still distinguishes fully offline vs network features.
+  development can desync the two). First launch copies the bundled KJV/Shona `.datjson`
+  Bibles and bundled study assets into SQLite; EGW books, other Bibles, hymn media, and
+  Sabbath School rows are downloaded automatically in the background. `npm run ci:verify`
+  (GitHub Actions `CI` workflow) asserts bundled files still exist and that `README.md`
+  still describes offline and online features.
 - Theme system: `theme/ThemeProvider.tsx` (light/dark/system, persisted via a `app_kv`
   key-value table)
 - Icons: `components/ui/Icon.tsx` wraps Ionicons (`@expo/vector-icons`) behind the same
@@ -37,7 +38,7 @@ exists and where, not a changelog of every edit.
 | Bible (KJV + Shona bundled; others auto-download) | `app/(tabs)/bible/` | `database/bible.ts`, `database/kjvFull.datjson`, `database/bibleFull.SNA.datjson` |
 | Cross-references | verse `Link2` icon in chapter reader | `database/crossReferences.ts` (openbible.info, CC BY) |
 | Bible Commentary (S.D.A. Bible Commentary, vols. 1-6) | `app/(tabs)/more/commentary*` | `database/sdaCommentary.ts` |
-| Ellen G. White books (bundled + auto-downloaded) | `app/(tabs)/more/egw*` | `database/egwBooks.ts`, `services/assetDownloads.ts` |
+| Ellen G. White books (auto-downloaded) | `app/(tabs)/more/egw*` | `database/egwBooks.ts`, `services/assetDownloads.ts` |
 | Hymnal (English/chiShona/isiNdebele) | `app/(tabs)/hymnal*` | `database/hymnal.ts` |
 | Fundamental Beliefs (28) | `app/(tabs)/more/beliefs*` | `database/fundamentalBeliefs.ts` |
 | Sabbath School lessons (auto-synced; English/chiShona, standard/Easy Reading/InVerse text; Cornerstone Connections/Junior PowerPoints as PDFs) | `app/(tabs)/more/sabbath-school*` | `database/sabbathSchool.ts`, `services/sabbathSchoolSync.ts`, `services/sabbathPdfSync.ts` |

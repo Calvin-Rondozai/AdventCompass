@@ -329,6 +329,7 @@ export async function enqueueAllMissingAssets(
   db: SQLiteDatabase,
   options?: { background?: boolean }
 ): Promise<void> {
+  dbRef = db;
   const background = options?.background === true;
   const installedBibles = await getInstalledTranslations(db);
   for (const meta of REMOTE_BIBLES) {
@@ -354,18 +355,6 @@ export async function enqueueAllMissingAssets(
       enqueueRemoteJob('hymn-sheet', String(number), `Hymn ${number} sheet music`, { background });
     }
   }
-}
-
-export async function hasMissingRemoteAssets(db: SQLiteDatabase): Promise<boolean> {
-  const installedBibles = await getInstalledTranslations(db);
-  if (REMOTE_BIBLES.some((meta) => !installedBibles.has(meta.code))) return true;
-  const installedEgw = await getInstalledEgwCodes(db);
-  if (EGW_BOOK_LIST.some((book) => EGW_REMOTE_FILES[book.code] && !installedEgw.has(book.code))) {
-    return true;
-  }
-  if (HYMN_AUDIO_NUMBERS.some((number) => !isHymnAudioDownloaded(number))) return true;
-  if (HYMN_SHEET_NUMBERS.some((number) => !isHymnSheetDownloaded(number))) return true;
-  return false;
 }
 
 export function hasActiveAssetDownloads(): boolean {

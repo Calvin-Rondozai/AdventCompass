@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { BackHandler, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { ChevronLeft, Minus, Plus } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
+import { goBackFromMore } from '@/utils/moreNavigation';
 import { getReminders, Reminder, REMINDER_DEFS, ReminderType, setReminder } from '@/database/reminders';
 import {
   cancelReminderNotification,
@@ -47,9 +48,8 @@ export default function NotificationsScreen() {
   // Reached from Home's bell (a cross-tab push with no screen beneath it in the More
   // stack) as well as from More, so provide an explicit "< Back" button for both.
   const goBack = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/more');
-  }, []);
+    goBackFromMore(navigation);
+  }, [navigation]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {

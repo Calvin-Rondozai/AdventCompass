@@ -119,12 +119,21 @@ export const REMINDER_DEFS: ReminderDef[] = [
 
 export type Reminder = { type: ReminderType; time: string; enabled: boolean };
 
+// Every reminder starts on out of the box except Drink Water, which is opt-in.
+export function defaultReminderEnabled(type: ReminderType): boolean {
+  return type !== 'water';
+}
+
 export async function getReminders(db: SQLiteDatabase): Promise<Reminder[]> {
   const rows = await db.getAllAsync<{ type: string; time: string; enabled: number }>('SELECT * FROM reminders');
   const byType = new Map(rows.map((r) => [r.type, r]));
   return REMINDER_DEFS.map((def) => {
     const row = byType.get(def.type);
-    return { type: def.type, time: row?.time ?? def.defaultValue, enabled: row ? !!row.enabled : false };
+    return {
+      type: def.type,
+      time: row?.time ?? def.defaultValue,
+      enabled: row ? !!row.enabled : defaultReminderEnabled(def.type),
+    };
   });
 }
 

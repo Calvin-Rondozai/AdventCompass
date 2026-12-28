@@ -1,6 +1,13 @@
 import { Stack } from 'expo-router';
 import { useTheme } from '@/theme/ThemeProvider';
 import { IosHeaderBack } from '@/components/navigation/IosHeaderBack';
+import { goBackFromMore } from '@/utils/moreNavigation';
+
+// Keep the More menu as the anchor screen even when a subpage is opened cross-tab
+// (Home bell -> Reminders, a verse -> Commentary, etc.). Without this anchor the
+// subpage is the stack root and hardware back falls through to the Tabs navigator,
+// landing on Home instead of More.
+export const unstable_settings = { anchor: 'index', initialRouteName: 'index' };
 
 // Hiding the bottom tab bar for More's sub-screens (content/reading screens where it's just
 // wasted space) is computed directly from the route in app/(tabs)/_layout.tsx — no local
@@ -10,7 +17,7 @@ export default function MoreStackLayout() {
 
   return (
     <Stack
-      screenOptions={({ navigation }) => ({
+      screenOptions={({ navigation, route }) => ({
         headerStyle: { backgroundColor: theme.colors.surface },
         headerTintColor: theme.colors.primary,
         headerTitleStyle: { fontFamily: theme.fontFamily.serifBold, fontSize: theme.fontSize.lg, color: theme.colors.text },
@@ -18,8 +25,8 @@ export default function MoreStackLayout() {
         headerShadowVisible: false,
         headerBackTitleVisible: false,
         contentStyle: { backgroundColor: theme.colors.background },
-        headerLeft: ({ canGoBack }) => (
-          <IosHeaderBack canGoBack={canGoBack} onPress={() => navigation.goBack()} />
+        headerLeft: () => (
+          <IosHeaderBack canGoBack={route.name !== 'index'} onPress={() => goBackFromMore(navigation)} />
         ),
       })}
     >

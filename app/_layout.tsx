@@ -58,14 +58,17 @@ import { AudioPlayerProvider } from '@/contexts/AudioPlayerProvider';
 import { startAssetDownloads } from '@/services/assetDownloads';
 import { ensureBundledBibles } from '@/database/loadFullBible';
 import { syncAutoSabbathSchool } from '@/services/backgroundDownloads';
+import { refreshHomeWidgets } from '@/services/widgetSync';
 import {
   ensureNotificationSetup,
   refreshDailyVerseNotifications,
   refreshSabbathSchoolReminder,
   scheduleSpecialDayNotifications,
+  syncReminderNotifications,
 } from '@/services/notifications';
 import { AppAlertHost } from '@/components/ui/AppAlert';
 import { AppSplash } from '@/components/ui/AppSplash';
+import { RateAppPrompt } from '@/components/ui/RateAppPrompt';
 // Registers the foreground notification handler on every launch — reminders are
 // scheduled with the OS and survive restarts, but this in-memory handler config
 // (how a notification behaves while the app is open) must be set up each session.
@@ -129,7 +132,7 @@ export default function RootLayout() {
             <ThemeProvider>
               <AudioPlayerProvider>
                 <TabBarVisibilityProvider>
-                  <RootReady onReady={() => setDbReady(true)} />
+                  <RootReady onReady={() => setDbReady(true)} splashDone={jsSplashDone} />
                 </TabBarVisibilityProvider>
               </AudioPlayerProvider>
             </ThemeProvider>
@@ -143,7 +146,7 @@ export default function RootLayout() {
   );
 }
 
-function RootReady({ onReady }: { onReady: () => void }) {
+function RootReady({ onReady, splashDone }: { onReady: () => void; splashDone: boolean }) {
   const db = useSQLiteContext();
   const theme = useTheme();
   useUsageTracker('app');
@@ -219,13 +222,11 @@ function RootReady({ onReady }: { onReady: () => void }) {
     }
   }, [needsOnboarding, pathname, onReady]);
 
-  // "Sync whenever it connects to the internet" without a native background-fetch
-  // module (which needs a dev build we don't have working yet — see the reminders/
-  // notifications setup) means catching every point this app actually runs: cold
-  // launch, and whenever it's brought back to the foreground. A quarter rarely
-  // changes, so this is cheap — it no-ops instantly once the current quarter is
-  // already downloaded. True OS-driven background sync (while the app is fully
-  // closed) can be added later via expo-background-fetch once a dev build exists.
+  // Catch every point the app runs in the foreground: cold launch and every return to
+  // the foreground. Android WorkManager runs the same sync from the headless background
+  // task while the app is backgrounded or closed; this foreground hook keeps it prompt
+  // and refreshes the reminder right after a sync. A quarter rarely changes, so this is
+  // cheap once the current quarter is already downloaded.
   useEffect(() => {
     let syncing = false;
     const trySync = () => {
@@ -247,6 +248,7 @@ function RootReady({ onReady }: { onReady: () => void }) {
     trySync();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
+        refreshHomeWidgets();
         startAssetDownloads(db);
         trySync();
       }
@@ -262,6 +264,7 @@ function RootReady({ onReady }: { onReady: () => void }) {
       .then(() => {
         scheduleSpecialDayNotifications(db).catch(() => {});
         refreshDailyVerseNotifications(db).catch(() => {});
+        syncReminderNotifications(db).catch(() => {});
       })
       .catch(() => {});
   }, [db]);
@@ -270,7 +273,10 @@ function RootReady({ onReady }: { onReady: () => void }) {
   // catch up immediately if notification permission was switched on in device settings.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refreshDailyVerseNotifications(db).catch(() => {});
+      if (state === 'active') {
+        refreshDailyVerseNotifications(db).catch(() => {});
+        syncReminderNotifications(db).catch(() => {});
+      }
     });
     return () => sub.remove();
   }, [db]);
@@ -278,6 +284,7 @@ function RootReady({ onReady }: { onReady: () => void }) {
   useEffect(() => {
     ensureBundledBibles(db).catch(() => {});
     startAssetDownloads(db);
+    refreshHomeWidgets();
   }, [db]);
 
   return (
@@ -295,6 +302,7 @@ function RootReady({ onReady }: { onReady: () => void }) {
         </Stack>
       </NavigationThemeProvider>
       <AppAlertHost />
+      <RateAppPrompt enabled={splashDone && needsOnboarding === false} />
     </>
   );
 }

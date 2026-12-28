@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, TextInput, ToastAndroid, View } from 'react-native';
+import { BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, TextInput, ToastAndroid, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -215,12 +215,41 @@ export default function NoteEditorScreen() {
 
   const flushRef = useRef(flushNote);
   flushRef.current = flushNote;
+  // beforeRemove intercepts both the header "<" back and Android's hardware/gesture back.
+  // We hold the navigation action until the final save has actually written, then replay
+  // it, so no screen size can leave the note unsaved.
+  const leavingRef = useRef(false);
+  const allowLeaveRef = useRef(false);
 
   useEffect(() => {
-    const unsub = navigation.addListener('beforeRemove', () => {
-      void flushRef.current(true);
+    const unsub = navigation.addListener('beforeRemove', (event) => {
+      if (allowLeaveRef.current) return;
+      event.preventDefault();
+      if (leavingRef.current) return;
+      leavingRef.current = true;
+      void flushRef.current(true).finally(() => {
+        allowLeaveRef.current = true;
+        navigation.dispatch(event.data.action);
+      });
     });
     return unsub;
+  }, [navigation]);
+
+  // Android hardware/gesture back: save first, then leave. Registered explicitly so it
+  // works identically to the header "<" back on every phone size and OEM back behavior.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (allowLeaveRef.current) return false;
+      if (leavingRef.current) return true;
+      leavingRef.current = true;
+      void flushRef.current(true).finally(() => {
+        allowLeaveRef.current = true;
+        if (navigation.canGoBack()) navigation.goBack();
+        else router.replace('/notes');
+      });
+      return true;
+    });
+    return () => sub.remove();
   }, [navigation]);
 
   useEffect(() => {
@@ -233,6 +262,7 @@ export default function NoteEditorScreen() {
   const handleDelete = useCallback(async () => {
     if (existing) {
       finalizedRef.current = true;
+      allowLeaveRef.current = true;
       await cancelNoteReminder(db, existing.id);
       blocks.forEach((b) => {
         if (b.type === 'image') deleteNoteImage(b.uri);
@@ -252,6 +282,7 @@ export default function NoteEditorScreen() {
   const handleToggleArchive = useCallback(async () => {
     if (!existing) return;
     finalizedRef.current = true;
+    allowLeaveRef.current = true;
     await persistRef.current(latestRef.current);
     await toggleNoteArchived(db, existing.id);
     if (existing.category === 'prayer') refreshPrayerReminders(db).catch(() => {});

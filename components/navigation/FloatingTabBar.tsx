@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { TABLET_RAIL_MARGIN, TABLET_RAIL_WIDTH, useIsTablet } from '@/hooks/useBreakpoint';
+import { TABLET_RAIL_WIDTH, useIsTablet } from '@/hooks/useBreakpoint';
 import { isBibleChapterRoute, isTabBarShown, useTabBarVisibility } from '@/hooks/useTabBarVisibility';
 
 type TabBarRoute = { key: string; name: string };
@@ -39,8 +39,9 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
   const visible = isTabBarShown(pathname, scrollVisible, segments as string[], tablet);
   const chapterRoute = isBibleChapterRoute(pathname, segments as string[]);
 
-  const hidePhone = FLOATING_TAB_BAR_HEIGHT + insets.bottom + 30;
-  const hideTablet = TABLET_RAIL_WIDTH + TABLET_RAIL_MARGIN + insets.left + 24;
+  const railWidth = TABLET_RAIL_WIDTH + insets.left;
+  const hidePhone = FLOATING_TAB_BAR_HEIGHT + insets.bottom + 8;
+  const hideTablet = railWidth + 8;
   const hidden = useSharedValue(visible ? 0 : 1);
 
   useEffect(() => {
@@ -150,19 +151,18 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
         style={[
           {
             position: 'absolute',
-            left: insets.left + TABLET_RAIL_MARGIN,
-            top: insets.top + 12,
-            bottom: insets.bottom + 12,
-            width: TABLET_RAIL_WIDTH,
-            borderRadius: 28,
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: railWidth,
             backgroundColor: theme.colors.surface,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-            paddingVertical: 12,
+            paddingLeft: insets.left,
+            paddingTop: insets.top + 12,
+            paddingBottom: insets.bottom + 12,
+            paddingRight: 0,
             alignItems: 'center',
             justifyContent: 'center',
             gap: 6,
-            ...theme.shadow.floating,
           },
           tabletStyle,
         ]}
@@ -178,14 +178,11 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
       style={[
         {
           position: 'absolute',
-          left: 16,
-          right: 16,
-          bottom: insets.bottom + 6,
-          borderRadius: 32,
+          left: 0,
+          right: 0,
+          bottom: 0,
           backgroundColor: theme.colors.surface,
-          borderWidth: 1.5,
-          borderColor: theme.colors.border,
-          ...theme.shadow.floating,
+          paddingBottom: insets.bottom,
         },
         phoneStyle,
       ]}
@@ -196,7 +193,6 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: 8,
-          borderRadius: 30,
           overflow: 'hidden',
         }}
       >

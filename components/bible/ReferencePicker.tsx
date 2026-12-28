@@ -90,17 +90,26 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
 
   const { width: windowWidth } = useWindowDimensions();
   const gridPadding = theme.spacing.lg * 2;
+  const gridContentWidth = Math.max(0, windowWidth - gridPadding);
   const bookColumns = 5;
   const bookGap = theme.spacing.xs;
   const bookCellWidth = (windowWidth - gridPadding - bookGap * (bookColumns - 1)) / bookColumns;
-  // Same column count as the verse grid below so chapterCellSize === verseCellSize —
-  // chapter and verse circles need to render at identical diameters.
-  const chapterColumns = 6;
-  const chapterGap = theme.spacing.sm;
-  const chapterCellSize = (windowWidth - gridPadding - chapterGap * (chapterColumns - 1)) / chapterColumns;
-  const verseColumns = 6;
-  const verseGap = theme.spacing.sm;
-  const verseCellSize = (windowWidth - gridPadding - verseGap * (verseColumns - 1)) / verseColumns;
+  // Keep the chapter and verse circles compact instead of letting them balloon on wider
+  // phones/tablets. Both grids use the same target diameter and gap so they render at
+  // identical sizes, and the column count grows to fill the available width.
+  const circleTarget = 40;
+  const circleGap = theme.spacing.sm;
+  const circleColumns = Math.max(
+    4,
+    Math.ceil((gridContentWidth + circleGap) / (circleTarget + circleGap))
+  );
+  const circleSize = Math.floor((gridContentWidth - circleGap * (circleColumns - 1)) / circleColumns);
+  const chapterColumns = circleColumns;
+  const chapterGap = circleGap;
+  const chapterCellSize = circleSize;
+  const verseColumns = circleColumns;
+  const verseGap = circleGap;
+  const verseCellSize = circleSize;
 
   return (
     <View style={{ flex: 1 }}>
@@ -108,8 +117,6 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
         style={{
           flexDirection: 'row',
           backgroundColor: theme.colors.surface,
-          borderBottomWidth: 1,
-          borderBottomColor: theme.colors.border,
         }}
       >
         {TABS.map((tab) => {
@@ -156,6 +163,7 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
 
       {activeTab === 'chapter' && (
         <FlatList
+          key={`chapter-${chapterColumns}`}
           data={chapters}
           keyExtractor={(n) => String(n)}
           numColumns={chapterColumns}
@@ -185,6 +193,7 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
                 onPress={() => handleSelectChapter(item)}
                 onLongPress={() => handleQuickJumpToChapter(item)}
                 scaleTo={0.94}
+                hitSlop={4}
                 style={{ width: chapterCellSize, marginBottom: theme.spacing.sm }}
               >
                 <View
@@ -236,6 +245,7 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
           </View>
         ) : (
           <FlatList
+            key={`verse-${verseColumns}`}
             data={Array.from({ length: verseCount }, (_, i) => i + 1)}
             keyExtractor={(n) => String(n)}
             numColumns={verseColumns}
@@ -250,6 +260,7 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
               <PressableScale
                 onPress={() => handleSelectVerse(item)}
                 scaleTo={0.9}
+                hitSlop={4}
                 style={{ width: verseCellSize, marginBottom: theme.spacing.sm }}
               >
                 <View

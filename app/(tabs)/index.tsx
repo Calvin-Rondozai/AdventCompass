@@ -85,7 +85,23 @@ export default function HomeDashboard() {
       let active = true;
       getTodaysLesson(db)
         .then((lesson) => {
-          if (active) setTodaysLesson(lesson);
+          if (!active) return;
+          setTodaysLesson((prev) => {
+            if (prev === lesson) return prev;
+            if (
+              prev &&
+              lesson &&
+              prev.quarterId === lesson.quarterId &&
+              prev.quarterTitle === lesson.quarterTitle &&
+              prev.week === lesson.week &&
+              prev.lessonTitle === lesson.lessonTitle &&
+              prev.day === lesson.day &&
+              prev.dayTitle === lesson.dayTitle
+            ) {
+              return prev;
+            }
+            return lesson;
+          });
         })
         .catch(() => {});
       return () => {
@@ -97,6 +113,7 @@ export default function HomeDashboard() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['top']}>
       <ScrollView
+        nestedScrollEnabled
         contentContainerStyle={{ paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
         showsVerticalScrollIndicator={false}
       >

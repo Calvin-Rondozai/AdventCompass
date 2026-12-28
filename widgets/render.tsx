@@ -1,9 +1,14 @@
 import React from 'react';
+import type { WidgetInfo } from 'react-native-android-widget';
 import { getHabitsForDate, getWeekCompletion, HabitType, todayKey } from '@/database/habits';
 import { getWaterGoal } from '@/database/wellnessGoals';
+import { getDailyVerse } from '@/database/dailyVerse';
+import { getTodaysLesson } from '@/database/sabbathSchool';
 import { getWidgetDb } from './widgetDb';
 import { WaterTankWidget } from './WaterTankWidget';
 import { WeeklyProgressWidget } from './WeeklyProgressWidget';
+import { VerseOfTheDayWidget } from './VerseOfTheDayWidget';
+import { SabbathSchoolWidget } from './SabbathSchoolWidget';
 
 const WEEK_TYPES: HabitType[] = ['bible_study', 'prayer', 'exercise', 'water'];
 
@@ -27,4 +32,19 @@ export async function renderWeeklyProgress(): Promise<React.JSX.Element> {
     Awaited<ReturnType<typeof getWeekCompletion>>
   >;
   return <WeeklyProgressWidget week={week} />;
+}
+
+// WidgetInfo carries the launcher's current width/height (in dp) for this widget
+// instance — required here and on every WIDGET_RESIZED update so the picture cards can
+// adapt their spacing, font size and background bitmap to the chosen size.
+export async function renderVerseOfTheDay(widgetInfo?: WidgetInfo): Promise<React.JSX.Element> {
+  const db = getWidgetDb();
+  const verse = await getDailyVerse(db).catch(() => null);
+  return <VerseOfTheDayWidget verse={verse} width={widgetInfo?.width} height={widgetInfo?.height} />;
+}
+
+export async function renderSabbathSchool(widgetInfo?: WidgetInfo): Promise<React.JSX.Element> {
+  const db = getWidgetDb();
+  const lesson = await getTodaysLesson(db).catch(() => null);
+  return <SabbathSchoolWidget lesson={lesson} width={widgetInfo?.width} height={widgetInfo?.height} />;
 }

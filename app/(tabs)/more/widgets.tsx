@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BarChart2, Droplets, Plus } from '@/components/ui/Icon';
+import { BarChart2, BookMarked, BookOpen, Droplets, Plus } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
@@ -16,6 +16,18 @@ const WIDGETS: {
   description: string;
   Icon: typeof Droplets;
 }[] = [
+  {
+    name: 'VerseOfTheDay',
+    title: 'Verse of the Day',
+    description: 'Today\'s verse on a picture background with its reference.',
+    Icon: BookOpen,
+  },
+  {
+    name: 'SabbathSchool',
+    title: 'Sabbath School',
+    description: 'This week\'s Sabbath School lesson title on a picture background.',
+    Icon: BookMarked,
+  },
   {
     name: 'WaterTank',
     title: 'Water Tank',

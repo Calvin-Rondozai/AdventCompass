@@ -63,7 +63,9 @@ export function isTabBarShown(
   return segs.length <= 1;
 }
 
-export const FLOATING_TAB_SCROLL_PADDING = 96;
+// Extra scroll room for content under the docked tab bar (64dp tall plus the
+// bottom safe-area inset). Generous enough for gesture-nav insets on tall phones.
+export const FLOATING_TAB_SCROLL_PADDING = 128;
 
 export function useFabBottom(): number {
   const insets = useSafeAreaInsets();
@@ -74,9 +76,9 @@ export function useFabBottom(): number {
   if (tablet || !isTabBarShown(pathname, scrollVisible, segments as string[], tablet)) {
     return insets.bottom + 32;
   }
-  // Floating tab bar: 64 tall, sits 6 above the safe-area bottom. Leave a clear gap
-  // above it so the FAB is raised well clear of the bar.
-  return 64 + insets.bottom + 6 + 20;
+  // Docked tab bar: 64 tall and flush to the bottom edge, with its content padded
+  // above the safe-area inset. Leave a clear gap so the FAB floats above it.
+  return 64 + insets.bottom + 20;
 }
 
 export function useScrollToHideTabBar() {

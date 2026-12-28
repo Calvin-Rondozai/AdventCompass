@@ -2,7 +2,12 @@ import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { addWater, todayKey, WATER_STEP_ML } from '@/database/habits';
 import { getWaterGoal } from '@/database/wellnessGoals';
 import { getWidgetDb } from './widgetDb';
-import { renderWaterTank, renderWeeklyProgress } from './render';
+import {
+  renderSabbathSchool,
+  renderVerseOfTheDay,
+  renderWaterTank,
+  renderWeeklyProgress,
+} from './render';
 
 // Registered as this app's headless entry point (see index.ts) — runs outside the normal
 // React tree, so every widget name this app defines (app.json's react-native-android-widget
@@ -24,6 +29,12 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       break;
     case 'WeeklyProgress':
       props.renderWidget(await renderWeeklyProgress());
+      break;
+    case 'VerseOfTheDay':
+      props.renderWidget(await renderVerseOfTheDay(props.widgetInfo));
+      break;
+    case 'SabbathSchool':
+      props.renderWidget(await renderSabbathSchool(props.widgetInfo));
       break;
   }
 }

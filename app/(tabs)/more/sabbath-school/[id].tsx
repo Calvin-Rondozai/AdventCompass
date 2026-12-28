@@ -54,17 +54,17 @@ export default function SabbathQuarterLessonsScreen() {
                 borderBottomColor: theme.colors.border,
               }}
             >
-              <Label style={{ width: 32, color: isThisWeek ? theme.colors.primary : undefined }}>{item.week}</Label>
+              <Label style={{ width: 32, color: isThisWeek ? theme.colors.primary : theme.colors.textMuted }}>{item.week}</Label>
               <View style={{ flex: 1 }}>
                 <Body
                   style={{
                     fontFamily: theme.fontFamily.sansSemiBold,
-                    color: isThisWeek ? theme.colors.primary : undefined,
+                    color: isThisWeek ? theme.colors.primary : theme.colors.text,
                   }}
                 >
                   {item.title}
                 </Body>
-                <Label style={{ marginTop: 2, color: isThisWeek ? theme.colors.primary : undefined }}>
+                <Label style={{ marginTop: 2, color: isThisWeek ? theme.colors.primary : theme.colors.textMuted }}>
                   Begins {item.startDate}
                 </Label>
               </View>

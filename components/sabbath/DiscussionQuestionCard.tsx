@@ -38,6 +38,7 @@ export function DiscussionQuestionCard({
           fontFamily: theme.fontFamily.sansSemiBold,
           fontSize: theme.fontSize.base,
           lineHeight: theme.lineHeight.base,
+          color: theme.colors.text,
           textAlign: 'justify',
         }}
       >

@@ -2,19 +2,17 @@ import React from 'react';
 import { View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { EGW_BOOK_LIST } from '@/database/egwBooks';
 import { useAssetDownloads } from '@/hooks/useAssetDownloads';
 import { Download } from '@/components/ui/Icon';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Body, Label } from '@/components/ui/Typography';
 
 // Visible whenever an asset transfer is in flight so slow downloads never look stuck.
-// Shows the current item's percentage plus, during the one-time first-launch library
-// setup, how many EGW books are already ready.
+// Shows the current item's percentage plus how many automatic background items remain.
 export function AssetDownloadBanner() {
   const theme = useTheme();
   const assets = useAssetDownloads();
-  const { current, progress, progressFor, installedEgw, queuedCount } = assets;
+  const { current, progress, progressFor, queuedCount } = assets;
 
   if (!current) return null;
 
@@ -40,8 +38,7 @@ export function AssetDownloadBanner() {
           </Body>
           {current.background ? (
             <Label style={{ marginTop: 1 }}>
-              {Math.min(installedEgw.size, EGW_BOOK_LIST.length)} / {EGW_BOOK_LIST.length} EGW books
-              {queuedCount > 1 ? ` · ${queuedCount - 1} queued` : ''}
+              Background download{queuedCount > 1 ? ` · ${queuedCount - 1} waiting` : ''}
             </Label>
           ) : null}
         </View>

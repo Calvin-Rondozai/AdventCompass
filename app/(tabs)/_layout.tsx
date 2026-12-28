@@ -31,7 +31,7 @@ export default function TabsLayout() {
     setScrollVisible(true);
   }, [pathname, setScrollVisible]);
 
-  const miniPlayerBottom = tablet || !visible ? insets.bottom : FLOATING_TAB_BAR_HEIGHT + insets.bottom + 6;
+  const miniPlayerBottom = tablet || !visible ? insets.bottom : FLOATING_TAB_BAR_HEIGHT + insets.bottom;
 
   return (
     <View style={{ flex: 1 }}>

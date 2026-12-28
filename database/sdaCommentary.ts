@@ -27,15 +27,38 @@ const BOOK_TO_VOLUME: Record<string, string> = {
 
 const VOLUME_DATA: Partial<Record<string, CommentaryVolume>> = {};
 
+// Some source chapters contain only a stray page number or asterisks (e.g. "42",
+// "14\n\n*****") as their sole entry. Those are extraction artifacts, not commentary,
+// so drop them along with any chapter left with no real text.
+function hasCommentaryText(content: string | null | undefined): boolean {
+  const cleaned = (content ?? '').replace(/\[\d+\]/g, '').replace(/[*\s\d]/g, '');
+  return /[A-Za-z]/.test(cleaned);
+}
+
+function cleanVolume(volume: CommentaryVolume): CommentaryVolume {
+  return {
+    ...volume,
+    books: volume.books.map((book) => ({
+      ...book,
+      chapters: book.chapters
+        .map((chapter) => ({
+          ...chapter,
+          entries: chapter.entries.filter((entry) => hasCommentaryText(entry.content)),
+        }))
+        .filter((chapter) => chapter.entries.length > 0),
+    })),
+  };
+}
+
 function loadVolume(code: string): CommentaryVolume | undefined {
   if (!VOLUME_DATA[code]) {
     switch (code) {
-      case 'sdabc1': VOLUME_DATA.sdabc1 = require('./sdaCommentary1.json'); break;
-      case 'sdabc2': VOLUME_DATA.sdabc2 = require('./sdaCommentary2.json'); break;
-      case 'sdabc3': VOLUME_DATA.sdabc3 = require('./sdaCommentary3.json'); break;
-      case 'sdabc4': VOLUME_DATA.sdabc4 = require('./sdaCommentary4.json'); break;
-      case 'sdabc5': VOLUME_DATA.sdabc5 = require('./sdaCommentary5.json'); break;
-      case 'sdabc6': VOLUME_DATA.sdabc6 = require('./sdaCommentary6.json'); break;
+      case 'sdabc1': VOLUME_DATA.sdabc1 = cleanVolume(require('./sdaCommentary1.json')); break;
+      case 'sdabc2': VOLUME_DATA.sdabc2 = cleanVolume(require('./sdaCommentary2.json')); break;
+      case 'sdabc3': VOLUME_DATA.sdabc3 = cleanVolume(require('./sdaCommentary3.json')); break;
+      case 'sdabc4': VOLUME_DATA.sdabc4 = cleanVolume(require('./sdaCommentary4.json')); break;
+      case 'sdabc5': VOLUME_DATA.sdabc5 = cleanVolume(require('./sdaCommentary5.json')); break;
+      case 'sdabc6': VOLUME_DATA.sdabc6 = cleanVolume(require('./sdaCommentary6.json')); break;
       default: return undefined;
     }
   }
