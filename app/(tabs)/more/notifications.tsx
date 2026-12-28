@@ -1,9 +1,9 @@
-import React, { useCallback, useState } from 'react';
-import { Modal, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { BackHandler, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Minus, Plus } from '@/components/ui/Icon';
+import { ChevronLeft, Minus, Plus } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { getReminders, Reminder, REMINDER_DEFS, ReminderType, setReminder } from '@/database/reminders';
@@ -15,6 +15,7 @@ import {
 } from '@/services/notifications';
 import { showAlert } from '@/components/ui/AppAlert';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { SquashSwitch } from '@/components/ui/SquashSwitch';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
 const INTERVAL_PRESETS = [15, 30, 45, 60, 90, 120];
@@ -36,11 +37,38 @@ function formatTime(time: string): string {
 export default function NotificationsScreen() {
   const theme = useTheme();
   const db = useSQLiteContext();
+  const navigation = useNavigation();
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [editing, setEditing] = useState<ReminderType | null>(null);
   const [draftHour, setDraftHour] = useState(6);
   const [draftMinute, setDraftMinute] = useState(0);
   const [draftInterval, setDraftInterval] = useState('60');
+
+  // Reached from Home's bell (a cross-tab push with no screen beneath it in the More
+  // stack) as well as from More, so provide an explicit "< Back" button for both.
+  const goBack = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/more');
+  }, []);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (editing !== null) return false;
+      goBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [editing, goBack]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerLeft: () => (
+        <PressableScale onPress={goBack} scaleTo={0.95} style={{ padding: theme.spacing.xs }}>
+          <ChevronLeft size={26} color={theme.colors.primary} />
+        </PressableScale>
+      ),
+    });
+  }, [navigation, theme, goBack]);
 
   const refresh = useCallback(() => {
     getReminders(db).then(setReminders);
@@ -160,7 +188,7 @@ export default function NotificationsScreen() {
                     <Body style={{ fontSize: theme.fontSize.xs, color: theme.colors.textMuted }}>Edit</Body>
                   </View>
                 </PressableScale>
-                <Switch
+                <SquashSwitch
                   value={reminder.enabled}
                   onValueChange={(v) => handleToggle(reminder.type, v, reminder.time)}
                   trackColor={{ false: theme.colors.surfaceMuted, true: theme.colors.primary }}

@@ -1,37 +1,19 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, FlatList, InteractionManager, Keyboard, Platform, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { File } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
-import { Sparkles, Check, Copy, Link2, SendIcon, Settings } from '@/components/ui/Icon';
+import { Sparkles, Check, Copy, Info, Link2, SendIcon } from '@/components/ui/Icon';
 import { IconTip } from '@/components/ui/IconTip';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import {
-  ActiveModelInfo,
-  describeDownloadError,
-  downloadModel,
-  getActiveModelInfo,
-  getLastDownloadProgress,
-  hasImportedModel,
-  hasModel,
-  importModel,
-  isDownloadingModel,
-  setModelSource,
-  DownloadProgress,
-} from '@/services/aiModel';
-import { AI_INFERENCE_AVAILABLE, askAssistant, ChatMessage, resetConversation, restoreConversationHistory } from '@/services/aiAssistant';
+import { askAssistant, ChatMessage, restoreConversationHistory } from '@/services/aiAssistant';
 import { companionGreeting, getCompanionName } from '@/services/aiCompanion';
-import { warmContext } from '@/services/llm';
-import { AnswerMode, getAnswerMode, setAnswerMode } from '@/services/aiSettings';
 import { GROQ_AVAILABLE } from '@/services/groqAssistant';
-import { clearChatHistory, loadChatHistory, saveChatHistory } from '@/services/aiChatHistory';
+import { loadChatHistory, saveChatHistory } from '@/services/aiChatHistory';
 import { ensureSearchIndexBuilt, resolveSourceLink, SearchChunk } from '@/database/searchIndex';
-import { showAlert } from '@/components/ui/AppAlert';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { AISettingsSheet } from '@/components/ai/AISettingsSheet';
 import { FormattedMessage } from '@/components/ai/FormattedMessage';
 import { VersePopup, VerseRef } from '@/components/bible/VersePopup';
 import { Body, Label } from '@/components/ui/Typography';
@@ -46,11 +28,11 @@ function greetingMessage(name: string | null): ChatMessage {
 }
 
 // Reveals `target` a few characters at a time on a steady clock, rather than snapping to
-// whatever arrived — both the offline (llama.rn) and online (Groq SSE) paths already
-// deliver text incrementally via onToken, but on some Android network stacks XHR's
-// onprogress can coalesce a streamed response into just one or two large chunks instead
-// of many small ones, which reads as "nothing, then the whole answer" rather than a
-// genuine typing effect. This guarantees the visible reveal is steady either way. If
+// whatever arrived — the online (Groq SSE) path already delivers text incrementally via
+// onToken, but on some Android network stacks XHR's onprogress can coalesce a streamed
+// response into just one or two large chunks instead of many small ones, which reads as
+// "nothing, then the whole answer" rather than a genuine typing effect. This guarantees
+// the visible reveal is steady either way. If
 // `target` ever shrinks (a new section just started and reset streamingText to ''), the
 // display snaps down to match rather than getting stuck showing the previous section's
 // leftover tail.
@@ -76,11 +58,6 @@ function useTypewriter(target: string, active: boolean): string {
   }, [active]);
 
   return shown;
-}
-
-function formatBytes(bytes: number): string {
-  if (!bytes) return '0 MB';
-  return `${(bytes / (1024 * 1024)).toFixed(0)} MB`;
 }
 
 function formatTime(date: Date): string {
@@ -248,29 +225,20 @@ export default function AIAssistantScreen() {
   const theme = useTheme();
   const navigation = useNavigation();
   const db = useSQLiteContext();
-  const [mode, setMode] = useState<AnswerMode>('offline');
-  const [modelInfo, setModelInfo] = useState<ActiveModelInfo | null>(null);
-  const [downloading, setDownloading] = useState(() => isDownloadingModel());
-  const [importing, setImporting] = useState(false);
-  const [settingsVisible, setSettingsVisible] = useState(false);
   const [popupRef, setPopupRef] = useState<VerseRef>(null);
-  const [progress, setProgress] = useState<DownloadProgress | null>(() => getLastDownloadProgress());
   const [messages, setMessages] = useState<(ChatMessage & { at: number })[]>([{ ...greetingMessage(null), at: Date.now() }]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [streamingText, setStreamingText] = useState('');
-  const [indexingLabel, setIndexingLabel] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const listRef = useRef<FlatList>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const typedStreamingText = useTypewriter(streamingText, sending);
 
-  // Restores the previous chat transcript instead of always starting fresh with just
-  // the greeting — deliberately does NOT call resetConversation() here (unlike the
-  // previous version). Also reconstructs the model's own follow-up memory
-  // (restoreConversationHistory) from that same stored transcript: without this, the
-  // visible log looked continuous after reopening the screen (or a full app restart)
+  // Restores the previous chat transcript, and reconstructs the model's own follow-up
+  // memory (restoreConversationHistory) from that same stored transcript: without this,
+  // the visible log looked continuous after reopening the screen (or a full app restart)
   // but the model had no idea any of it happened — the very next message was silently
   // treated as the start of a brand new conversation instead of a real follow-up.
   useEffect(() => {
@@ -292,95 +260,24 @@ export default function AIAssistantScreen() {
     saveChatHistory(db, messages);
   }, [db, messages, historyLoaded]);
 
-  const handleClearChat = useCallback(() => {
-    resetConversation();
-    getCompanionName(db).then((name) => {
-      setMessages([{ ...greetingMessage(name), at: Date.now() }]);
-    });
-    clearChatHistory(db).catch(() => {});
-    setSettingsVisible(false);
-  }, [db]);
-
-  const refreshModelInfo = useCallback(() => {
-    getActiveModelInfo(db).then(setModelInfo);
-  }, [db]);
-
-  // hasModel()/hasImportedModel() each do a synchronous filesystem stat — cheap once,
-  // but these were previously called inline as JSX props, so they re-ran on every
-  // render of this screen (every streamed token while an answer comes in). Recomputing
-  // only when modelInfo itself changes (the one thing that actually reflects a model
-  // being downloaded/imported/switched) is all that's ever needed.
-  const hasDownloadedModel = useMemo(() => hasModel(), [modelInfo]);
-  const hasImportedModelFile = useMemo(() => hasImportedModel(), [modelInfo]);
-
-  // Both the mode (offline/online) and which offline model is active are persisted —
-  // load them once on mount rather than assuming offline/nothing-downloaded, so
-  // reopening this screen respects whatever was chosen last time.
-  useEffect(() => {
-    getAnswerMode(db).then(setMode);
-    refreshModelInfo();
-  }, [db, refreshModelInfo]);
-
-  // Loading the ~800MB model (initLlama) is itself a real, multi-second-plus cost —
-  // previously it only started the moment the very first question was sent, landing
-  // directly on top of that question's own prefill+generation time. Starting it here
-  // instead, as soon as offline mode is selected and a model is actually ready, lets it
-  // load in the background while the user is still reading the greeting or typing,
-  // so by the time they hit send it's often already warm.
-  //
-  // Deferred via runAfterInteractions: initLlama pins most CPU cores for several
-  // seconds on a real phone. Kicking it off the instant this screen mounts meant it was
-  // still mid-load, saturating the CPU, right when someone tapped the header's settings
-  // gear — the AI Settings sheet's own render is cheap, but it had to wait its turn for
-  // the JS thread same as everything else, which read as the sheet "taking forever" to
-  // open. Letting the mount's own interactions (nav transition, an immediate tap) go
-  // first avoids that collision without losing the background-warm behavior.
-  useEffect(() => {
-    if (mode === 'offline' && AI_INFERENCE_AVAILABLE && modelInfo?.ready && modelInfo.path) {
-      const path = modelInfo.path;
-      const handle = InteractionManager.runAfterInteractions(() => {
-        warmContext(path);
-      });
-      return () => handle.cancel();
-    }
-  }, [mode, modelInfo]);
-
-  const handleSetMode = useCallback(
-    (next: AnswerMode) => {
-      setMode(next);
-      setAnswerMode(db, next).catch(() => {});
-    },
-    [db]
-  );
-
   // Indexing the app's content for search is a one-time cost (kept once built — see
   // ensureSearchIndexBuilt), but a real one: parsing every EGW book and commentary
-  // volume takes a while on a phone. Running it here (as soon as the screen mounts,
-  // regardless of offline/online mode — both modes retrieve excerpts the same way,
-  // only which model writes the final answer differs) means it's usually already
-  // done by the time someone finishes typing their first question, instead of
-  // silently eating that first answer.
-  // Also deferred via runAfterInteractions, same reasoning as warmContext above — the
-  // first-ever build parses every EGW book and commentary volume, and starting that the
-  // instant the screen mounts competed with the settings gear for the JS thread right
-  // when someone was most likely to tap it.
+  // volume takes a while on a phone. Running it here (as soon as the screen mounts)
+  // means it's usually already done by the time someone finishes typing their first
+  // question, instead of silently eating that first answer.
+  // Deferred via runAfterInteractions so the mount's own interactions (nav transition,
+  // an immediate tap) go first instead of competing with the first-ever index build.
   useEffect(() => {
     let cancelled = false;
     const handle = InteractionManager.runAfterInteractions(() => {
-      ensureSearchIndexBuilt(db, (label) => {
-        if (!cancelled) setIndexingLabel(label);
-      })
-        .catch((error) => {
-          // This is a proactive background warm-up, not a user-initiated action — if it
-          // fails (e.g. the db connection was torn down mid-build by a dev reload), there's
-          // no UI to show an error in. askAssistant() calls ensureSearchIndexBuilt again on
-          // the next real question and retries cleanly, so just log it instead of leaving
-          // it an unhandled rejection (which otherwise surfaces as a scary uncaught error).
-          if (!cancelled) console.error('Background search-index build failed', error);
-        })
-        .finally(() => {
-          if (!cancelled) setIndexingLabel(null);
-        });
+      ensureSearchIndexBuilt(db).catch((error) => {
+        // This is a proactive background warm-up, not a user-initiated action — if it
+        // fails (e.g. the db connection was torn down mid-build by a dev reload), there's
+        // no UI to show an error in. askAssistant() calls ensureSearchIndexBuilt again on
+        // the next real question and retries cleanly, so just log it instead of leaving
+        // it an unhandled rejection (which otherwise surfaces as a scary uncaught error).
+        if (!cancelled) console.error('Background search-index build failed', error);
+      });
     });
     return () => {
       cancelled = true;
@@ -417,104 +314,12 @@ export default function AIAssistantScreen() {
           <Label style={{ fontSize: 10, letterSpacing: 0.5, textAlign: 'center' }}>BIBLE ASSISTANT</Label>
         </View>
       ),
-      headerRight: () => (
-        <IconTip label="Settings" onPress={() => setSettingsVisible(true)} style={{ padding: theme.spacing.xs }}>
-          <Settings size={20} color={theme.colors.text} strokeWidth={1.75} />
-        </IconTip>
-      ),
     });
   }, [navigation, theme]);
 
   useEffect(() => {
     requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
   }, [messages, sending, streamingText]);
-
-  // downloadModel() now runs as a module-level singleton (see services/aiModel.ts) so it
-  // keeps downloading in the background if this screen unmounts — e.g. the user switches to
-  // another tab mid-download. If a download is already in flight when this screen (re)mounts,
-  // this joins it (attaching setProgress as a listener) instead of leaving the UI stuck
-  // showing the initial "Download" button while a download is silently still running.
-  useEffect(() => {
-    if (!isDownloadingModel()) return;
-    let cancelled = false;
-    downloadModel(setProgress)
-      .then(async () => {
-        if (cancelled) return;
-        await setModelSource(db, 'download');
-        refreshModelInfo();
-      })
-      .catch((error) => {
-        if (!cancelled) showAlert('Download failed', describeDownloadError(error));
-      })
-      .finally(() => {
-        if (!cancelled) setDownloading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleDownload = async () => {
-    setDownloading(true);
-    try {
-      await downloadModel(setProgress);
-      // Tapping this always makes the downloaded model the active source — if it's
-      // already on disk (e.g. the user had switched to an imported model), this just
-      // switches back near-instantly rather than actually re-downloading anything.
-      await setModelSource(db, 'download');
-      refreshModelInfo();
-    } catch (error) {
-      // downloadModel already cleans up a partial file — leave the model not-ready so
-      // the button reappears for a retry. This used to fail completely silently (no
-      // message at all, indistinguishable from the button just not working) and then
-      // showed the raw native exception text — describeDownloadError maps the common
-      // cases (no connection, timeout) to plain language instead.
-      showAlert('Download failed', describeDownloadError(error));
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  const handleUseImported = () => {
-    setModelSource(db, 'import')
-      .then(refreshModelInfo)
-      .catch(() => {});
-  };
-
-  const handleImport = async () => {
-    let picked: File;
-    try {
-      // GGUF has no registered MIME type, so this can't usefully filter by type —
-      // importModel() rejects anything whose filename doesn't end in .gguf instead.
-      //
-      // Deliberately using the deprecated (initialUri, mimeType) positional overload
-      // instead of File.pickFileAsync() with no args or an options object: expo-file-system's
-      // wrapper (node_modules/expo-file-system/src/File.ts) catches EVERY exception the
-      // native picker can throw — a real cancel, but also permission denial, no matching
-      // picker activity, an SAF failure, anything — and collapses them all into the same
-      // `{ result: null, canceled: true }`, indistinguishable from a clean cancel. Only the
-      // deprecated overload re-throws the real error instead of swallowing it, which is the
-      // only way from JS to tell "user cancelled" apart from "picking actually failed" — the
-      // difference between silently doing nothing (correct for a cancel) and telling the user
-      // what went wrong (what "failing to import" without any feedback looked like before).
-      picked = (await File.pickFileAsync(undefined, '*/*')) as File;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (/cancel/i.test(message)) return; // genuine user cancellation — nothing to report
-      showAlert('Import failed', "Couldn't open the file picker. Please try again.");
-      return;
-    }
-    try {
-      setImporting(true);
-      await importModel(db, picked);
-      refreshModelInfo();
-    } catch (error) {
-      showAlert('Import failed', error instanceof Error ? error.message : "Couldn't import that file.");
-    } finally {
-      setImporting(false);
-    }
-  };
 
   const handleCopy = async (id: string, text: string) => {
     await Clipboard.setStringAsync(text);
@@ -540,9 +345,8 @@ export default function AIAssistantScreen() {
         },
       });
     } catch (error) {
-      // Without this, a native-module failure (OOM loading the ~800MB model, a search
-      // index error, etc.) would leave `sending` stuck true forever — the input never
-      // re-enables until the app restarts.
+      // Without this, a network or search-index error would leave `sending` stuck true
+      // forever — the input never re-enables until the app restarts.
       console.error('AI assistant failed', error);
       setMessages((prev) => [
         ...prev,
@@ -556,7 +360,7 @@ export default function AIAssistantScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
       <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
-        {mode === 'offline' && !modelInfo?.ready && (
+        {!GROQ_AVAILABLE && (
           <View
             style={{
               flexDirection: 'row',
@@ -568,39 +372,10 @@ export default function AIAssistantScreen() {
               borderRadius: theme.radius.md,
             }}
           >
-            <Settings size={16} color={theme.colors.accent} strokeWidth={1.75} style={{ marginTop: 2 }} />
+            <Info size={16} color={theme.colors.accent} strokeWidth={1.75} style={{ marginTop: 2 }} />
             <Body style={{ flex: 1, marginLeft: theme.spacing.xs, fontSize: theme.fontSize.sm, color: theme.colors.onAccent }}>
-              {AI_INFERENCE_AVAILABLE
-                ? 'Set up the offline AI model in Settings (gear icon above) to get started.'
-                : "Offline answers need a development build. You can still set up the model in Settings now so it's ready the moment that build exists."}
+              Hello C isn't configured yet. Please try again later.
             </Body>
-          </View>
-        )}
-
-        {mode === 'online' && !GROQ_AVAILABLE && (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              backgroundColor: theme.colors.accentSoft,
-              padding: theme.spacing.sm + 2,
-              margin: theme.spacing.lg,
-              marginBottom: 0,
-              borderRadius: theme.radius.md,
-            }}
-          >
-            <Settings size={16} color={theme.colors.accent} strokeWidth={1.75} style={{ marginTop: 2 }} />
-            <Body style={{ flex: 1, marginLeft: theme.spacing.xs, fontSize: theme.fontSize.sm, color: theme.colors.onAccent }}>
-              Online mode isn't configured yet. Switch to Offline in Settings (gear icon above), or ask again once it's set up.
-            </Body>
-          </View>
-        )}
-
-        {mode === 'offline' && modelInfo?.ready && indexingLabel && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm }}>
-            <Label style={{ color: theme.colors.textMuted, flex: 1 }} numberOfLines={1}>
-              Preparing offline content… {indexingLabel}
-            </Label>
           </View>
         )}
 
@@ -728,24 +503,6 @@ export default function AIAssistantScreen() {
         </View>
       </View>
 
-      <AISettingsSheet
-        visible={settingsVisible}
-        onClose={() => setSettingsVisible(false)}
-        mode={mode}
-        onSelectMode={handleSetMode}
-        groqAvailable={GROQ_AVAILABLE}
-        aiInferenceAvailable={AI_INFERENCE_AVAILABLE}
-        modelInfo={modelInfo}
-        hasDownloadedModel={hasDownloadedModel}
-        hasImportedModelFile={hasImportedModelFile}
-        downloading={downloading}
-        importing={importing}
-        progress={progress}
-        onDownload={handleDownload}
-        onImport={handleImport}
-        onUseImported={handleUseImported}
-        onClearChat={handleClearChat}
-      />
       <VersePopup reference={popupRef} onClose={() => setPopupRef(null)} />
     </SafeAreaView>
   );

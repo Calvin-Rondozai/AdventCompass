@@ -1,6 +1,7 @@
 import type { SearchChunk } from '@/database/searchIndex';
-import type { ConversationTurn } from './llm';
 import { companionPromptNote } from './aiCompanion';
+
+export type ConversationTurn = { question: string; answer: string };
 
 // Read from .env (git-ignored — see .env.example for the variable names only, never the
 // real values) via Expo's built-in EXPO_PUBLIC_* env var support, which inlines each one
@@ -27,30 +28,28 @@ const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 // `content`, producing an empty answer (reproduced during testing: default effort + 20
 // max_tokens returned finish_reason "length" with content: "").
 const GROQ_MODEL = 'openai/gpt-oss-120b';
-// Lower than the offline path's ceiling on purpose — Groq's own generation is already
-// fast (LPU inference, hundreds of tokens/sec), so this isn't really a speed lever; it's
-// a length lever, capping how long an answer is allowed to run on. Paired with the
-// system prompt's "be concise" instruction, this keeps online answers snappy and to the
-// point rather than the offline model's more padded, multi-paragraph style.
+// Groq's own generation is already fast (LPU inference, hundreds of tokens/sec), so this
+// isn't a speed lever; it's a length lever, capping how long an answer is allowed to run
+// on. Paired with the system prompt's "be concise" instruction, this keeps answers
+// snappy and to the point.
 const MAX_RESPONSE_TOKENS = 450;
 
 export const GROQ_AVAILABLE = GROQ_API_KEYS.length > 0;
 
-// Online mode uses a much larger cloud model than the on-device ~1B one (see llm.ts), so
-// unlike the offline prompt it's allowed to draw on the model's own broader knowledge of
-// Scripture and Adventist teaching rather than being limited to the retrieved excerpts —
-// but the scope restriction is the important part here: this assistant answers as a
+// The cloud model is allowed to draw on its own broader knowledge of Scripture and
+// Adventist teaching rather than being limited to the retrieved excerpts — but the
+// scope restriction is the important part here: this assistant answers as a
 // Seventh-day Adventist, on Bible/SDA topics, and nothing else.
 const SYSTEM_PROMPT = `You are Hello C, a Seventh-day Adventist Bible study assistant inside the
-AdventCompass app, running in online mode. You answer strictly as a Seventh-day Adventist would,
+AdventCompass app. You answer strictly as a Seventh-day Adventist would,
 drawing on the Bible, Ellen G. White's writings, the SDA Bible Commentary, the church's 28
 Fundamental Beliefs, and Seventh-day Adventist teaching generally.
 
 You may be given numbered excerpts retrieved from this app's own Bible/EGW/commentary/Fundamental
 Beliefs content, followed by a question. Use them as your primary grounding when they're relevant,
-but — unlike a purely offline lookup — you may also draw on your own broader knowledge of
-Scripture and Adventist teaching to give a complete, accurate answer, since you have far more of
-that knowledge than a handful of excerpts can carry. Never contradict Seventh-day Adventist
+and you may also draw on your own broader knowledge of Scripture and Adventist teaching to give
+a complete, accurate answer, since you have far more of that knowledge than a handful of
+excerpts can carry. Never contradict Seventh-day Adventist
 doctrine (the seventh-day Sabbath as Saturday, the state of the dead, the heavenly sanctuary, the
 soon Second Coming, and the rest of the 28 Fundamental Beliefs) even if other Christian traditions
 teach otherwise — answer as a convinced, well-studied Adventist, not as a neutral summarizer of
@@ -113,8 +112,8 @@ class GroqHttpError extends Error {
 // than one plain awaited fetch — Groq's own generation is fast, but waiting for the
 // ENTIRE response before showing anything (the previous version) meant the UI sat on a
 // bare "thinking" bubble for the whole round-trip, which read as slow regardless of how
-// fast Groq actually was. Streaming tokens in live, the same way the offline path already
-// does via llm.ts's onToken callback, is what actually fixes the *perceived* speed.
+// fast Groq actually was. Streaming tokens in live via the onToken callback is what
+// actually fixes the *perceived* speed.
 //
 // React Native's fetch doesn't reliably expose a readable stream body across
 // platforms in this Expo/RN version, so this uses XMLHttpRequest instead — its
@@ -212,7 +211,7 @@ export async function answerOnlineFromContext(
   onToken?: (partialText: string) => void,
   // Overridable per-call: a normal Q&A answer is deliberately kept short (see
   // MAX_RESPONSE_TOKENS above), but a structured multi-day breakdown (the weekly Sabbath
-  // School summary/leader's-guide — see aiAssistant.ts) needs far more room or it gets cut
+  // School summary/leader's guide — see aiAssistant.ts) needs far more room or it gets cut
   // off partway through the week.
   maxTokens: number = MAX_RESPONSE_TOKENS,
   companionName: string | null = null
@@ -259,13 +258,13 @@ export function describeGroqError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   const lower = raw.toLowerCase();
   if (/unable to resolve host|no address associated|enotfound|network request failed|network is unreachable|failed to fetch/.test(lower)) {
-    return 'No internet connection. Online mode needs a network connection — switch to offline mode or check your connection.';
+    return 'No internet connection. Check your connection and try again.';
   }
   if (/\b401\b|invalid api key|unauthorized/.test(lower)) {
-    return "The online AI isn't configured correctly (invalid API key). Try offline mode instead.";
+    return "The assistant isn't configured correctly (invalid API key). Please try again later.";
   }
   if (/\b429\b|rate limit/.test(lower)) {
-    return 'Online AI is temporarily rate-limited. Try again in a moment, or switch to offline mode.';
+    return 'The assistant is temporarily rate-limited. Try again in a moment.';
   }
   if (/timed? ?out/.test(lower)) {
     return 'The request timed out. Check your connection and try again.';
@@ -276,5 +275,5 @@ export function describeGroqError(err: unknown): string {
   // "malformed request" and "actually just a transient server error" apart from the same
   // wording. Surfacing the real detail (truncated — this can be a full response body)
   // makes this debuggable the next time it happens instead of a black box.
-  return `Couldn't reach the online AI right now (${raw.slice(0, 200)}). Try again, or switch to offline mode.`;
+  return `Couldn't reach the assistant right now (${raw.slice(0, 200)}). Try again.`;
 }

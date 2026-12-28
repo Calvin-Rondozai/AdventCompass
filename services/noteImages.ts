@@ -2,8 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 // A picked image's URI (a gallery/cache location the OS could revoke or the picker's own
 // temp file could get cleaned up) is copied into this app-owned directory so it stays
-// valid for as long as the note exists, the same reasoning services/aiModel.ts already
-// uses Paths.document for.
+// valid for as long as the note exists.
 function noteImagesDir(): Directory {
   const dir = new Directory(Paths.document, 'note_images');
   if (!dir.exists) dir.create();

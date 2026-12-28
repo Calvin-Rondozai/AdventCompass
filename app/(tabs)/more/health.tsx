@@ -16,6 +16,7 @@ import {
   mlToCups,
   todayKey,
   WeekDay,
+  WATER_GOAL_ML,
 } from '@/database/habits';
 import { getExerciseGoal, getWaterGoal, setExerciseGoal, setWaterGoal } from '@/database/wellnessGoals';
 import { refreshHomeWidgets } from '@/services/widgetSync';
@@ -37,7 +38,7 @@ export default function HealthScreen() {
   const date = todayKey();
 
   const [waterMl, setWaterMl] = useState(0);
-  const [waterGoal, setWaterGoalState] = useState(2000);
+  const [waterGoal, setWaterGoalState] = useState(WATER_GOAL_ML);
   const [exerciseMin, setExerciseMin] = useState(0);
   const [exerciseGoal, setExerciseGoalState] = useState(30);
   const [week, setWeek] = useState<Partial<Record<HabitType, WeekDay[]>>>({

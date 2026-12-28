@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, Switch, TextInput, ToastAndroid, View } from 'react-native';
+import { Keyboard, Modal, Platform, Pressable, ScrollView, TextInput, ToastAndroid, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -44,6 +44,7 @@ import {
 import { pickAndSaveNoteImage, deleteNoteImage } from '@/services/noteImages';
 import { showAlert } from '@/components/ui/AppAlert';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { SquashSwitch } from '@/components/ui/SquashSwitch';
 import { NoteBlockItem } from '@/components/notes/NoteBlockItem';
 import { Body, Label } from '@/components/ui/Typography';
 import { newLocalId } from '@/utils/localId';
@@ -407,7 +408,7 @@ export default function NoteEditorScreen() {
               <Body style={{ flex: 1, marginLeft: theme.spacing.xs, fontFamily: theme.fontFamily.sansMedium }}>
                 Remind me
               </Body>
-              <Switch
+              <SquashSwitch
                 value={reminderEnabled}
                 onValueChange={setReminderEnabled}
                 trackColor={{ false: theme.colors.surface, true: theme.colors.primary }}

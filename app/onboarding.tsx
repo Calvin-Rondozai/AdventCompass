@@ -3,7 +3,6 @@ import { Image, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { MotiView } from 'moti';
 import { BookMarked, BookOpen, Music, Sparkles } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
@@ -21,12 +20,12 @@ const PAGES: Page[] = [
   {
     visual: 'logo',
     title: 'Welcome to AdventCompass',
-    body: 'A quiet place for Scripture, the Spirit of Prophecy, and daily Adventist life — designed to feel at home on your phone.',
+    body: 'A quiet place for Scripture, the Spirit of Prophecy, and daily Adventist life, designed to feel at home on your phone.',
   },
   {
     visual: 'bible',
     title: 'The Word, already with you',
-    body: 'The Shona Bible is on your device from the first open. Other translations fill in quietly in the background, then stay offline.',
+    body: 'The King James Version is ready from the first open, with the Shona Bible also on your device. Other translations fill in quietly in the background, then stay offline.',
   },
   {
     visual: 'library',
@@ -84,18 +83,12 @@ export default function OnboardingScreen() {
         </View>
 
         <View style={{ flex: 1, justifyContent: 'center' }}>
-          <MotiView
-            key={page}
-            from={{ opacity: 0, translateY: 16 }}
-            animate={{ opacity: 1, translateY: 0 }}
-            transition={{ type: 'timing', duration: 280 }}
-            style={{ alignItems: 'center' }}
-          >
+          <View style={{ alignItems: 'center' }}>
             {current.visual === 'logo' ? (
               <View
                 style={{
-                  width: 120,
-                  height: 120,
+                  width: 128,
+                  height: 128,
                   borderRadius: 32,
                   backgroundColor: theme.colors.surface,
                   alignItems: 'center',
@@ -103,7 +96,11 @@ export default function OnboardingScreen() {
                   ...theme.shadow.card,
                 }}
               >
-                <Image source={require('@/assets/ico.png')} resizeMode="contain" style={{ width: 92, height: 92 }} />
+                <Image
+                  source={require('../assets/ico.png')}
+                  resizeMode="contain"
+                  style={{ width: 104, height: 82 }}
+                />
               </View>
             ) : (
               <View style={iconWell}>
@@ -145,7 +142,7 @@ export default function OnboardingScreen() {
             >
               {current.body}
             </Body>
-          </MotiView>
+          </View>
         </View>
 
         <View style={{ gap: 20, paddingBottom: 8 }}>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
@@ -15,7 +15,7 @@ import { hasHymnSheetMusic, isHymnSheetOffered } from '@/database/hymnSheetMusic
 import { useAssetDownloads } from '@/hooks/useAssetDownloads';
 import { enqueueHymnAudio, enqueueHymnSheet } from '@/services/assetDownloads';
 import { useAudioPlayerContext } from '@/contexts/AudioPlayerProvider';
-import { HymnNumberJump } from '@/components/bible/HymnNumberJump';
+import { HymnNumberJump, HymnNumberJumpHandle } from '@/components/bible/HymnNumberJump';
 import { HymnalLanguageSheet, HymnalLanguageSheetHandle } from '@/components/hymnal/HymnalLanguageSheet';
 import { showAlert } from '@/components/ui/AppAlert';
 import { PageLoader } from '@/components/ui/PageLoader';
@@ -35,8 +35,18 @@ export default function HymnDetailScreen() {
   const nextHymn = getHymn(lang, num + 1);
   const [isFavorite, setIsFavorite] = useState(false);
   const languageSheetRef = useRef<HymnalLanguageSheetHandle>(null);
+  const jumpRef = useRef<HymnNumberJumpHandle>(null);
   const { nowPlaying, playing, play, pause, resume } = useAudioPlayerContext();
   const { onScroll, scrollEventThrottle } = useScrollToHideTabBar();
+
+  const revealDialer = useCallback(() => jumpRef.current?.reveal(), []);
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      onScroll(e);
+      jumpRef.current?.reveal();
+    },
+    [onScroll]
+  );
   const assets = useAssetDownloads();
   const audioReady = hasHymnAudio(num);
   const sheetReady = hasHymnSheetMusic(num);
@@ -44,11 +54,8 @@ export default function HymnDetailScreen() {
   const sheetOffered = isHymnSheetOffered(num);
   const audioBusy = assets.isQueued(`hymn-audio:${num}`) || assets.current?.id === `hymn-audio:${num}`;
   const sheetBusy = assets.isQueued(`hymn-sheet:${num}`) || assets.current?.id === `hymn-sheet:${num}`;
-
-  useEffect(() => {
-    if (audioOffered && !audioReady) enqueueHymnAudio(num);
-    if (sheetOffered && !sheetReady) enqueueHymnSheet(num);
-  }, [num, audioOffered, audioReady, sheetOffered, sheetReady]);
+  const audioPercent = assets.progressFor(`hymn-audio:${num}`);
+  const sheetPercent = assets.progressFor(`hymn-sheet:${num}`);
 
   useEffect(() => {
     getFavoriteHymnNumbers(db).then((favorites) => setIsFavorite(favorites.has(num)));
@@ -104,6 +111,10 @@ export default function HymnDetailScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <PressableScale onPress={handleOpenSheetMusic} style={{ padding: theme.spacing.xs }}>
             {sheetBusy ? (
+              <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold, fontSize: theme.fontSize.xs }}>
+                {sheetPercent === null ? '…' : `${sheetPercent}%`}
+              </Body>
+            ) : sheetOffered && !sheetReady ? (
               <Download size={20} color={theme.colors.primary} strokeWidth={1.75} />
             ) : (
               <SheetMusic
@@ -117,6 +128,10 @@ export default function HymnDetailScreen() {
             {isThisPlaying && playing ? (
               <Pause size={20} color={theme.colors.primary} strokeWidth={1.75} />
             ) : audioBusy ? (
+              <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold, fontSize: theme.fontSize.xs }}>
+                {audioPercent === null ? '…' : `${audioPercent}%`}
+              </Body>
+            ) : audioOffered && !audioReady ? (
               <Download size={20} color={theme.colors.primary} strokeWidth={1.75} />
             ) : (
               <Play
@@ -140,7 +155,7 @@ export default function HymnDetailScreen() {
         </View>
       ),
     });
-  }, [navigation, hymn, theme, isFavorite, handleToggleFavorite, handlePlay, handleOpenSheetMusic, num, isThisPlaying, playing, audioReady, sheetReady, audioBusy, sheetBusy]);
+  }, [navigation, hymn, theme, isFavorite, handleToggleFavorite, handlePlay, handleOpenSheetMusic, num, isThisPlaying, playing, audioReady, sheetReady, audioBusy, sheetBusy, audioPercent, sheetPercent, audioOffered, sheetOffered]);
 
   const goToHymn = useCallback(
     (target: number | undefined) => {
@@ -165,12 +180,13 @@ export default function HymnDetailScreen() {
   if (!hymn) return <PageLoader />;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]} onTouchStart={revealDialer}>
       <GestureDetector gesture={swipeGesture}>
         <ScrollView
           contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xl }}
-          onScroll={onScroll}
+          onScroll={handleScroll}
           scrollEventThrottle={scrollEventThrottle}
+          onTouchStart={revealDialer}
           showsVerticalScrollIndicator={false}
         >
           <Heading style={{ marginBottom: theme.spacing.md, textAlign: 'center' }}>{hymn.title}</Heading>
@@ -194,7 +210,7 @@ export default function HymnDetailScreen() {
         </ScrollView>
       </GestureDetector>
 
-      <HymnNumberJump language={lang} replaceNavigation />
+      <HymnNumberJump ref={jumpRef} language={lang} replaceNavigation />
       <HymnalLanguageSheet ref={languageSheetRef} currentLanguage={lang} hymnNumber={num} />
     </SafeAreaView>
   );

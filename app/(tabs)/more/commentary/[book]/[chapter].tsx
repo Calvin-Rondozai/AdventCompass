@@ -232,6 +232,7 @@ export default function CommentaryEntriesScreen() {
         <HighlightActionBar
           wordCount={pending.end - pending.start + 1}
           selectedText={sliceByWordRange(chapter.entries[pending.block]?.content ?? '', pending.start, pending.end)}
+          reference={`S.D.A. Bible Commentary, ${book} ${chapterNumber}`}
           hasExistingHighlight={overlapping.length > 0}
           onPickColor={applyColor}
           onRemove={applyRemove}

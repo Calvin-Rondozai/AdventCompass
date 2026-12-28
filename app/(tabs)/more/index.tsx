@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useCallback, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import {
   BookHeart,
   BookMarked,
@@ -63,9 +63,19 @@ const SECTIONS = [
 
 export default function MoreMenuScreen() {
   const theme = useTheme();
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Always land at the top of the menu when More is opened or returned to.
+  useFocusEffect(
+    useCallback(() => {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, [])
+  );
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{ paddingVertical: theme.spacing.sm, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
       >
         <AdaptiveContent>

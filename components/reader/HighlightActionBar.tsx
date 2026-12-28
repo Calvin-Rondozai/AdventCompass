@@ -12,6 +12,7 @@ import { Body } from '@/components/ui/Typography';
 type Props = {
   wordCount: number;
   selectedText?: string;
+  reference?: string;
   hasExistingHighlight: boolean;
   onPickColor: (color: HighlightColor) => void;
   onRemove: () => void;
@@ -21,6 +22,7 @@ type Props = {
 export function HighlightActionBar({
   wordCount,
   selectedText,
+  reference,
   hasExistingHighlight,
   onPickColor,
   onRemove,
@@ -32,7 +34,8 @@ export function HighlightActionBar({
   const handleCopy = async () => {
     const text = selectedText?.trim();
     if (!text) return;
-    await Clipboard.setStringAsync(text);
+    const payload = reference ? `"${text}"\n\n${reference}` : text;
+    await Clipboard.setStringAsync(payload);
     if (Platform.OS === 'android') ToastAndroid.show('Copied', ToastAndroid.SHORT);
   };
 

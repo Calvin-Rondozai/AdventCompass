@@ -1,11 +1,12 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { MotiView } from 'moti';
 import { Check, Download } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { BIBLE_TRANSLATIONS } from '@/database/translations';
 import { useAssetDownloads } from '@/hooks/useAssetDownloads';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body } from '@/components/ui/Typography';
 
@@ -67,10 +68,11 @@ export function TranslationSheet({ visible, selected, onSelect, onClose, anchor 
             ...theme.shadow.floating,
           }}
         >
-          {BIBLE_TRANSLATIONS.map((item, index) => {
+          {BIBLE_TRANSLATIONS.map((item) => {
             const isSelected = item.code === selected;
             const ready = !assets.hydrated || assets.isBibleReady(item.code);
             const busy = assets.isQueued(`bible:${item.code}`) || assets.current?.id === `bible:${item.code}`;
+            const percent = assets.progressFor(`bible:${item.code}`);
             return (
               <PressableScale
                 key={item.code}
@@ -86,32 +88,57 @@ export function TranslationSheet({ visible, selected, onSelect, onClose, anchor 
               >
                 <View
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingVertical: 10,
-                    paddingHorizontal: 14,
-                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                    borderColor: theme.colors.border,
                     backgroundColor: isSelected ? theme.colors.primarySoft : 'transparent',
-                    gap: 10,
                     opacity: ready ? 1 : 0.45,
                   }}
                 >
-                  <Body
+                  <View
                     style={{
-                      width: 40,
-                      fontFamily: theme.fontFamily.sansSemiBold,
-                      color: isSelected ? theme.colors.primary : theme.colors.text,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      gap: 10,
                     }}
                   >
-                    {item.code}
-                  </Body>
-                  <Body style={{ flex: 1, color: theme.colors.textMuted, fontSize: theme.fontSize.sm }} numberOfLines={2}>
-                    {item.name}
-                  </Body>
-                  {isSelected && ready ? <Check size={16} color={theme.colors.primary} /> : null}
-                  {!ready && busy ? <ActivityIndicator size="small" color={theme.colors.primary} /> : null}
-                  {!ready && !busy ? <Download size={16} color={theme.colors.primary} strokeWidth={2} /> : null}
+                    <Body
+                      style={{
+                        width: 40,
+                        fontFamily: theme.fontFamily.sansSemiBold,
+                        color: isSelected ? theme.colors.primary : theme.colors.text,
+                      }}
+                    >
+                      {item.code}
+                    </Body>
+                    <Body style={{ flex: 1, color: theme.colors.textMuted, fontSize: theme.fontSize.sm }} numberOfLines={2}>
+                      {item.name}
+                    </Body>
+                    {isSelected && ready ? <Check size={16} color={theme.colors.primary} /> : null}
+                    {!ready && busy ? (
+                      <Body
+                        style={{
+                          color: theme.colors.primary,
+                          fontFamily: theme.fontFamily.sansSemiBold,
+                          fontSize: theme.fontSize.xs,
+                          minWidth: 38,
+                          textAlign: 'right',
+                        }}
+                      >
+                        {percent === null ? 'Queued' : `${percent}%`}
+                      </Body>
+                    ) : null}
+                    {!ready && !busy ? <Download size={16} color={theme.colors.primary} strokeWidth={2} /> : null}
+                  </View>
+                  {!ready && busy && percent !== null ? (
+                    <View style={{ paddingHorizontal: 14, paddingBottom: 6 }}>
+                      <ProgressBar
+                        progress={percent / 100}
+                        color={theme.colors.primary}
+                        trackColor={theme.colors.border}
+                        height={3}
+                      />
+                    </View>
+                  ) : null}
                 </View>
               </PressableScale>
             );

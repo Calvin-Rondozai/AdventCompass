@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { getThemedDailyVerse, getVerseFromPlan, getVerseOfDay, Verse } from '@/database/bible';
-import { getActiveReadingPlanId } from '@/database/activeReadingPlan';
-import { findAnyPlan } from '@/database/customReadingPlans';
+import { getDailyVerse } from '@/database/dailyVerse';
+import type { Verse } from '@/database/bible';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
 
 // useFocusEffect (not a plain effect) so picking a different reading plan as the daily-
@@ -15,12 +14,7 @@ export function useDailyVerse() {
   const [verse, setVerse] = useState<Verse | null>(null);
 
   const load = useCallback(async () => {
-    const now = new Date();
-    const themed = await getThemedDailyVerse(db, translation, now);
-    if (themed) return themed;
-    const planId = await getActiveReadingPlanId(db);
-    const plan = planId ? await findAnyPlan(db, planId) : undefined;
-    return plan ? getVerseFromPlan(db, translation, plan, now) : getVerseOfDay(db, translation, now);
+    return getDailyVerse(db, { date: new Date(), translation });
   }, [db, translation]);
 
   useFocusEffect(

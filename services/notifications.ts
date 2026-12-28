@@ -7,6 +7,10 @@ import { getReminders, REMINDER_DEFS, ReminderType } from '@/database/reminders'
 import { getNotes } from '@/database/notes';
 import { getTodaysLesson } from '@/database/sabbathSchool';
 import { nextOccurrence, SPECIAL_DAYS } from '@/database/specialDays';
+import { getDailyVerse, getStoredTranslation } from '@/database/dailyVerse';
+import type { Verse } from '@/database/bible';
+import { getActiveReadingPlanId } from '@/database/activeReadingPlan';
+import { findAnyPlan } from '@/database/customReadingPlans';
 
 // expo-notifications crashes on import in Expo Go on Android since SDK 53 (it removed
 // support and throws instead of just warning) — even just `require`-ing the module is
@@ -215,6 +219,142 @@ export async function scheduleSpecialDayNotifications(db: SQLiteDatabase): Promi
   }
   await setKv(db, SPECIAL_DAYS_NOTIF_IDS_KEY, JSON.stringify(newIds));
   await setKv(db, SPECIAL_DAYS_YEAR_KEY, currentYear);
+}
+
+// iOS keeps at most 64 pending local notifications, and existing special days can take a
+// large share of that early in the year, so a month of verse notifications is a safe
+// horizon that still keeps working when the app isn't opened for a while. Each launch or
+// foreground rolls the window forward again.
+const DAILY_VERSE_HOUR = 6;
+const DAILY_VERSE_MINUTE = 30;
+const DAILY_VERSE_DAYS = 30;
+const DAILY_VERSE_IDS_KEY = 'notif_ids_daily_verse';
+const DAILY_VERSE_SIG_KEY = 'notif_daily_verse_sig';
+
+function localDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function nextMorningNotificationDate(now: Date): Date {
+  const next = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    DAILY_VERSE_HOUR,
+    DAILY_VERSE_MINUTE,
+    0,
+    0
+  );
+  if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 1);
+  return next;
+}
+
+function verseNotificationContent(verse: Verse | null): { title: string; body: string } {
+  if (!verse) {
+    return { title: 'Verse of the Day', body: "Open AdventCompass to read today's verse." };
+  }
+  return {
+    title: 'Verse of the Day',
+    body: `${verse.text}\n${verse.book} ${verse.chapter}:${verse.verse}`,
+  };
+}
+
+async function cancelDailyVerseNotifications(db: SQLiteDatabase): Promise<void> {
+  if (!Notifications) return;
+  const storedIds = await getKv(db, DAILY_VERSE_IDS_KEY);
+  if (storedIds) {
+    let ids: string[] = [];
+    try {
+      ids = JSON.parse(storedIds);
+    } catch {
+      ids = [];
+    }
+    await Promise.all(ids.map((id) => Notifications!.cancelScheduledNotificationAsync(id).catch(() => {})));
+    await setKv(db, DAILY_VERSE_IDS_KEY, '');
+  }
+  // Also remove any tagged requests left over from an interrupted previous reschedule.
+  try {
+    const pending = await Notifications.getAllScheduledNotificationsAsync();
+    const stale = pending.filter((request) => request.content.data?.kind === 'daily_verse');
+    if (stale.length > 0) {
+      await Promise.all(
+        stale.map((request) => Notifications!.cancelScheduledNotificationAsync(request.identifier).catch(() => {}))
+      );
+    }
+  } catch {
+    // The kv-tracked ids above are still cancelled; a read failure here shouldn't block rescheduling.
+  }
+}
+
+async function scheduleDailyVerseNotifications(db: SQLiteDatabase): Promise<void> {
+  if (!Notifications) return;
+  const permissions = await Notifications.getPermissionsAsync();
+  if (!permissions.granted) return;
+
+  const now = new Date();
+  const first = nextMorningNotificationDate(now);
+  const last = new Date(
+    first.getFullYear(),
+    first.getMonth(),
+    first.getDate() + DAILY_VERSE_DAYS - 1,
+    DAILY_VERSE_HOUR,
+    DAILY_VERSE_MINUTE,
+    0,
+    0
+  );
+  const translation = await getStoredTranslation(db);
+  const planId = await getActiveReadingPlanId(db);
+  const plan = planId ? await findAnyPlan(db, planId) : undefined;
+  const signature = JSON.stringify([
+    translation,
+    planId ?? '',
+    plan?.days.length ?? 0,
+    localDateKey(first),
+    localDateKey(last),
+  ]);
+  if ((await getKv(db, DAILY_VERSE_SIG_KEY)) === signature) return;
+
+  await cancelDailyVerseNotifications(db);
+  const ids: string[] = [];
+  for (let i = 0; i < DAILY_VERSE_DAYS; i++) {
+    const when = new Date(
+      first.getFullYear(),
+      first.getMonth(),
+      first.getDate() + i,
+      DAILY_VERSE_HOUR,
+      DAILY_VERSE_MINUTE,
+      0,
+      0
+    );
+    const verse = await getDailyVerse(db, { date: when, translation });
+    const content = {
+      ...verseNotificationContent(verse),
+      data: { kind: 'daily_verse', date: localDateKey(when) },
+    };
+    const id = await Notifications.scheduleNotificationAsync({
+      content,
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: when,
+        channelId: ANDROID_CHANNEL_ID,
+      },
+    });
+    ids.push(id);
+  }
+  await setKv(db, DAILY_VERSE_IDS_KEY, JSON.stringify(ids));
+  await setKv(db, DAILY_VERSE_SIG_KEY, signature);
+}
+
+// Serialize refreshes so overlapping launch/foreground/settings calls can't cancel and
+// recreate the same batch concurrently.
+let dailyVerseScheduleQueue: Promise<void> = Promise.resolve();
+
+export function refreshDailyVerseNotifications(db: SQLiteDatabase): Promise<void> {
+  const run = dailyVerseScheduleQueue
+    .catch(() => {})
+    .then(() => scheduleDailyVerseNotifications(db));
+  dailyVerseScheduleQueue = run.catch(() => {});
+  return run;
 }
 
 export async function scheduleNoteReminder(

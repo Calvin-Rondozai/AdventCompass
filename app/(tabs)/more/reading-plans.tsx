@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { READING_PLANS, ReadingPlan } from '@/database/readingPlans';
 import { getCustomPlans } from '@/database/customReadingPlans';
 import { getActiveReadingPlanId, setActiveReadingPlanId } from '@/database/activeReadingPlan';
+import { refreshDailyVerseNotifications } from '@/services/notifications';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Label } from '@/components/ui/Typography';
 
@@ -29,7 +30,9 @@ export default function ReadingPlansScreen() {
     // Toggle off back to "Whole Bible" if the same plan is tapped again.
     const next = id === activeId ? null : id;
     setActiveId(next);
-    setActiveReadingPlanId(db, next).catch(() => {});
+    setActiveReadingPlanId(db, next)
+      .then(() => refreshDailyVerseNotifications(db))
+      .catch(() => {});
   };
 
   const renderRadio = (selected: boolean) => (

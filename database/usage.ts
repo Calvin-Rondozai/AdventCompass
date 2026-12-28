@@ -20,11 +20,15 @@ export type UsageRecords = {
 const MIN_SESSION_MS = 1_000;
 const MIN_RECORD_MS = 30_000;
 
-function lastNDates(days: number, from: Date = new Date()): { date: string; label: string }[] {
+// Current calendar week, Sunday through Saturday. The progress report labels each
+// bar by weekday, so the week must start on Sunday rather than rolling from today.
+function currentWeekDates(from: Date = new Date()): { date: string; label: string }[] {
+  const start = new Date(from);
+  start.setDate(start.getDate() - start.getDay()); // getDay(): 0 = Sunday
   const out: { date: string; label: string }[] = [];
-  for (let i = days - 1; i >= 0; i--) {
-    const cursor = new Date(from);
-    cursor.setDate(cursor.getDate() - i);
+  for (let i = 0; i < 7; i++) {
+    const cursor = new Date(start);
+    cursor.setDate(start.getDate() + i);
     out.push({
       date: todayKey(cursor),
       label: cursor.toLocaleDateString(undefined, { weekday: 'narrow' }),
@@ -72,10 +76,9 @@ export async function recordBookOpen(db: SQLiteDatabase, book: string, chapter: 
 export async function getHabitSeries(
   db: SQLiteDatabase,
   habitType: string,
-  field: 'completed' | 'value',
-  days = 7
+  field: 'completed' | 'value'
 ): Promise<DailyPoint[]> {
-  const range = lastNDates(days);
+  const range = currentWeekDates();
   const start = range[0]?.date;
   if (!start) return [];
   const rows = await db.getAllAsync<{ date: string; value: number }>(
@@ -87,8 +90,8 @@ export async function getHabitSeries(
   return range.map((d) => ({ ...d, value: byDate.get(d.date) ?? 0 }));
 }
 
-export async function getUsageSeries(db: SQLiteDatabase, kind: UsageKind, days = 7): Promise<DailyPoint[]> {
-  const range = lastNDates(days);
+export async function getUsageSeries(db: SQLiteDatabase, kind: UsageKind): Promise<DailyPoint[]> {
+  const range = currentWeekDates();
   const start = range[0]?.date;
   if (!start) return [];
   const rows = await db.getAllAsync<{ date: string; total: number }>(

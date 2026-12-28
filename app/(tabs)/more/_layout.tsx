@@ -52,6 +52,8 @@ export default function MoreStackLayout() {
       <Stack.Screen name="ai-assistant" options={{ title: 'AI Bible Assistant' }} />
       <Stack.Screen name="special-days" options={{ title: 'Special Days' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      <Stack.Screen name="display" options={{ title: 'Display' }} />
+      <Stack.Screen name="widgets" options={{ title: 'Home Screen Widgets' }} />
       <Stack.Screen name="notifications" options={{ title: 'Reminders' }} />
       <Stack.Screen name="about" options={{ title: 'About' }} />
       <Stack.Screen name="privacy-policy" options={{ title: 'Privacy Policy' }} />

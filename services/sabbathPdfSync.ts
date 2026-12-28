@@ -1,6 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
-import { deletePdfLesson, SabbathPdfFile, savePdfLesson } from '@/database/sabbathPdfLessons';
+import {
+  deletePdfLesson,
+  getPdfLesson,
+  pdfLessonId,
+  SabbathPdfFile,
+  savePdfLesson,
+} from '@/database/sabbathPdfLessons';
 import {
   fetchTextDetailed,
   parseYamlScalars,
@@ -73,7 +79,7 @@ function quarterUrlParams(code: string): { year: string; q: string; yy: string }
 // expo-file-system's native download client gives up after a short idle stretch, which
 // slow mobile connections can trigger mid-transfer. Retry a few times with backoff
 // before reporting a failure, and clean up any partial file left behind.
-const PDF_DOWNLOAD_ATTEMPTS = 3;
+const PDF_DOWNLOAD_ATTEMPTS = 5;
 const PDF_RETRY_DELAY_MS = 1500;
 
 async function downloadOne(url: string, destination: File): Promise<boolean> {
@@ -131,7 +137,8 @@ async function downloadQuarterPdfs(
     setProgress({ current: done, total, label: `Downloading ${displayLabel}…` });
     const url = `${config.site}/assets/${config.group}/Lessons/${year}/Q${q}/English/${target.isTeacher ? 'Teacher' : 'Student'}/${config.codePrefix}-${yy}-Q${q}-${target.filename}.pdf`;
     const destination = new File(dir, `${config.codePrefix}-${yy}-Q${q}-${target.filename}.pdf`);
-    const ok = await downloadOne(url, destination);
+    // A background retry after an interrupted pass should keep already-fetched PDFs.
+    const ok = destination.exists || (await downloadOne(url, destination));
     if (ok) files.push({ week: target.week, label: target.label, isTeacher: target.isTeacher, uri: destination.uri });
     done += 1;
     setProgress({ current: done, total, label: `Downloading ${displayLabel}…` });
@@ -172,6 +179,9 @@ export function syncPdfDivision(
           return { synced: false, reason: 'Connection interrupted. Try again.' };
         }
         if (infoResult.kind === 'ok') {
+          if (await getPdfLesson(db, pdfLessonId(division, candidate))) {
+            return { synced: false, code: candidate };
+          }
           const info = parseYamlScalars(infoResult.text);
           const ok = await downloadQuarterPdfs(db, division, config, candidate, info);
           if (ok) return { synced: true, code: candidate };

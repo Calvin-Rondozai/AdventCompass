@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { CREATE_TABLES_SQL, SCHEMA_VERSION } from './schema';
-import { loadFullBible } from './loadFullBible';
+import { ensureBundledBibles, loadFullBible } from './loadFullBible';
 
 export const DATABASE_NAME = 'maranatha_one.db';
 
@@ -130,12 +130,9 @@ async function runMigration(db: SQLiteDatabase) {
   } else {
     await db.runAsync("DELETE FROM bible WHERE translation IN ('ASV', 'NHEB', 'MKJV')");
     await db.runAsync(
-      "UPDATE app_kv SET value = 'SNA' WHERE key = 'bible_translation' AND value IN ('ASV', 'NHEB', 'MKJV')"
+      "UPDATE app_kv SET value = 'KJV' WHERE key = 'bible_translation' AND value IN ('ASV', 'NHEB', 'MKJV')"
     );
-    const sna = await db.getFirstAsync<{ n: number }>(
-      "SELECT COUNT(*) as n FROM bible WHERE translation = 'SNA'"
-    );
-    if ((sna?.n ?? 0) === 0) await loadFullBible(db);
+    await ensureBundledBibles(db);
   }
 
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');

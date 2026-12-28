@@ -80,6 +80,7 @@ function ColumnsIcon({ size = 20, color = '#000', style }: IconProps) {
 export const Columns = ColumnsIcon;
 export const Compass = makeIcon('compass');
 export const Delete = makeIcon('backspace');
+export const Dialpad = makeIcon('keypad');
 export const Download = makeIcon('download');
 export const FileText = makeIcon('document-text', 'document-text-outline');
 export const FolderOpen = makeIcon('folder-open');
@@ -87,7 +88,7 @@ export const Droplets = makeIcon('water');
 export const Dumbbell = makeIcon('barbell');
 export const Flame = makeIcon('flame');
 export const Gift = makeIcon('gift');
-export const Grid3x3 = makeIcon('keypad');
+export const Grid3x3 = makeIcon('grid');
 export const HandCoins = makeIcon('cash');
 export const Heart = makeIcon('heart', 'heart-outline');
 export const HeartPulse = makeIcon('pulse');

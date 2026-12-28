@@ -10,6 +10,7 @@ import {
   SabbathQuarterData,
 } from '@/database/sabbathSchool';
 import { parseTableFromText } from '@/utils/markdownTable';
+import { beginPriorityDownload, endPriorityDownload } from '@/services/assetDownloads';
 
 // The official Sabbath School app (Adventech, for the GC Sabbath School & Personal
 // Ministries department) has no public API — but its content repo is public, unauthenticated,
@@ -24,8 +25,8 @@ const LAST_SYNC_KEY = 'sabbath_school_last_sync';
 const WEEKS_PER_QUARTER = 13;
 const DAYS_PER_WEEK = 7;
 
-// Module-level (not tied to any one screen's component state) for the same reason as
-// aiModel.ts's download singleton: the Sabbath School screen can be exited mid-download
+// Module-level (not tied to any one screen's component state): the Sabbath School screen
+// can be exited mid-download
 // (large quarters are fetched day-file-by-day-file over a slow connection) and the sync
 // must keep running and keep reporting progress rather than being silently dropped, and a
 // second call — e.g. re-opening the screen — must attach to the one already in flight
@@ -62,8 +63,8 @@ function setSyncProgress(p: SyncProgress | null): void {
 // more than a few seconds, which looked like "nothing downloads". Keep each attempt
 // generous, retry transient failures with backoff, and only treat HTTP 4xx (other than
 // 408/429) as a real "not published" answer.
-const FETCH_TIMEOUT_MS = 60_000;
-const FETCH_ATTEMPTS = 3;
+const FETCH_TIMEOUT_MS = 90_000;
+const FETCH_ATTEMPTS = 4;
 const RETRY_BASE_DELAY_MS = 1500;
 
 export function wait(ms: number): Promise<void> {
@@ -323,6 +324,7 @@ export function syncSabbathSchool(db: SQLiteDatabase, options: { force?: boolean
   if (syncTask) return syncTask;
 
   syncTask = (async () => {
+    beginPriorityDownload();
     try {
       const today = new Date();
       const candidates = [quarterCodeForDate(today), shiftQuarter(quarterCodeForDate(today), 1)];
@@ -360,6 +362,7 @@ export function syncSabbathSchool(db: SQLiteDatabase, options: { force?: boolean
       }
       return { synced: false, reason: 'No new quarter available or offline' };
     } finally {
+      endPriorityDownload();
       syncTask = null;
       setSyncProgress(null);
     }
@@ -385,12 +388,16 @@ export function syncSpecificQuarter(
   if (syncTask) return syncTask;
 
   syncTask = (async () => {
+    beginPriorityDownload();
     try {
       const daysPerCandidate = WEEKS_PER_QUARTER * DAYS_PER_WEEK;
       const totalDays = (TRANSLATION_LAG_LOOKBACK + 1) * daysPerCandidate;
       let doneDays = 0;
       let candidate = code;
       for (let i = 0; i <= TRANSLATION_LAG_LOOKBACK; i++) {
+        if (await hasQuarter(db, quarterVariantId(lang, candidate, edition))) {
+          return { synced: false, code: candidate };
+        }
         setSyncProgress({ current: doneDays, total: totalDays, label: `Checking ${candidate}…` });
         const result = await fetchQuarter(lang, candidate, edition, () => {
           doneDays += 1;
@@ -415,6 +422,7 @@ export function syncSpecificQuarter(
       }
       return { synced: false, reason: 'Not available for this language/edition yet' };
     } finally {
+      endPriorityDownload();
       syncTask = null;
       setSyncProgress(null);
     }

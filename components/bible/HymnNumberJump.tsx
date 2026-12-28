@@ -1,8 +1,8 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { MotiView } from 'moti';
-import { Delete, Grid3x3, X } from '@/components/ui/Icon';
+import { Delete, Dialpad, X } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { useFabBottom } from '@/hooks/useTabBarVisibility';
@@ -13,7 +13,7 @@ import { Body, Heading } from '@/components/ui/Typography';
 const DIAL_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
 const FAB_SIZE = 56;
 
-export type HymnNumberJumpHandle = { open: () => void };
+export type HymnNumberJumpHandle = { open: () => void; reveal: () => void };
 
 type Props = {
   language: HymnalLanguage;
@@ -32,15 +32,30 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
   const [numberInput, setNumberInput] = useState('');
   const [error, setError] = useState(false);
   const [idleFaded, setIdleFaded] = useState(false);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearIdleTimer = useCallback(() => {
+    if (idleTimer.current) {
+      clearTimeout(idleTimer.current);
+      idleTimer.current = null;
+    }
+  }, []);
+
+  const scheduleIdleFade = useCallback(() => {
+    clearIdleTimer();
+    if (!replaceNavigation) return;
+    idleTimer.current = setTimeout(() => setIdleFaded(true), 10_000);
+  }, [clearIdleTimer, replaceNavigation]);
 
   useEffect(() => {
+    clearIdleTimer();
     if (!replaceNavigation || visible) {
       setIdleFaded(false);
       return;
     }
-    const timer = setTimeout(() => setIdleFaded(true), 10_000);
-    return () => clearTimeout(timer);
-  }, [replaceNavigation, visible]);
+    scheduleIdleFade();
+    return clearIdleTimer;
+  }, [replaceNavigation, visible, clearIdleTimer, scheduleIdleFade]);
 
   const close = () => {
     setVisible(false);
@@ -48,7 +63,15 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
     setError(false);
   };
 
-  useImperativeHandle(ref, () => ({ open: () => setVisible(true) }), []);
+  // Touch/scroll interaction calls this to bring the faded trigger back to full
+  // opacity and restart its idle timer.
+  const reveal = useCallback(() => {
+    if (!replaceNavigation) return;
+    setIdleFaded(false);
+    if (!visible) scheduleIdleFade();
+  }, [replaceNavigation, visible, scheduleIdleFade]);
+
+  useImperativeHandle(ref, () => ({ open: () => setVisible(true), reveal }), [reveal]);
 
   const handleJump = (num: number) => {
     const target = getHymn(language, num);
@@ -118,7 +141,7 @@ export const HymnNumberJump = forwardRef<HymnNumberJumpHandle, Props>(function H
               }}
               style={{ width: FAB_SIZE, height: FAB_SIZE, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Grid3x3 size={24} color={theme.colors.onAccent} strokeWidth={2.2} />
+              <Dialpad size={24} color={theme.colors.onAccent} strokeWidth={2.2} />
             </PressableScale>
           </MotiView>
         ) : (

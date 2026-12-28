@@ -17,7 +17,7 @@ config.resolver.blockList = [
       ? [existingBlockList]
       : []),
 
-  /bibleFull\.(KJV|ASV)\.datjson$/,
+  /bibleFull\.ASV\.datjson$/,
   /[\\/]egw[A-Za-z0-9]+\.datjson$/,
   /[\\/]hymnAudio[\\/]/,
   /[\\/]hymnSheetMusic[\\/]/,

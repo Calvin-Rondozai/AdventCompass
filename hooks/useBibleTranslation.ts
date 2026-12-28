@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 import { getKv, setKv } from '@/database/kv';
-import { DEFAULT_TRANSLATION, isSupportedTranslation } from '@/database/translations';
+import {
+  DEFAULT_TRANSLATION,
+  isBundledTranslation,
+  isSupportedTranslation,
+} from '@/database/translations';
+import { refreshDailyVerseNotifications } from '@/services/notifications';
 
 const KEY = 'bible_translation';
 
@@ -15,8 +20,8 @@ export function useBibleTranslation() {
     getKv(db, KEY).then(async (value) => {
       if (cancelled) return;
       if (isSupportedTranslation(value)) {
-        if (value === DEFAULT_TRANSLATION) {
-          setTranslationState(DEFAULT_TRANSLATION);
+        if (isBundledTranslation(value)) {
+          setTranslationState(value as string);
         } else {
           const row = await db.getFirstAsync<{ n: number }>(
             'SELECT COUNT(*) as n FROM bible WHERE translation = ?',
@@ -39,7 +44,9 @@ export function useBibleTranslation() {
   const setTranslation = useCallback(
     (next: string) => {
       setTranslationState(next);
-      setKv(db, KEY, next).catch(() => {});
+      setKv(db, KEY, next)
+        .then(() => refreshDailyVerseNotifications(db))
+        .catch(() => {});
     },
     [db]
   );

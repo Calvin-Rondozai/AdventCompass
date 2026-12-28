@@ -34,10 +34,10 @@ exists and where, not a changelog of every edit.
 
 | Feature | Routes | Data |
 |---|---|---|
-| Bible (5 translations, offline) | `app/(tabs)/bible/` | `database/bible.ts`, `database/bibleFull.*.json` |
+| Bible (KJV + Shona bundled; others auto-download) | `app/(tabs)/bible/` | `database/bible.ts`, `database/kjvFull.datjson`, `database/bibleFull.SNA.datjson` |
 | Cross-references | verse `Link2` icon in chapter reader | `database/crossReferences.ts` (openbible.info, CC BY) |
 | Bible Commentary (S.D.A. Bible Commentary, vols. 1-6) | `app/(tabs)/more/commentary*` | `database/sdaCommentary.ts` |
-| Ellen G. White books (~40 titles) | `app/(tabs)/more/egw*` | `database/egwBooks.ts` |
+| Ellen G. White books (bundled + auto-downloaded) | `app/(tabs)/more/egw*` | `database/egwBooks.ts`, `services/assetDownloads.ts` |
 | Hymnal (English/chiShona/isiNdebele) | `app/(tabs)/hymnal*` | `database/hymnal.ts` |
 | Fundamental Beliefs (28) | `app/(tabs)/more/beliefs*` | `database/fundamentalBeliefs.ts` |
 | Sabbath School lessons (auto-synced; English/chiShona, standard/Easy Reading/InVerse text; Cornerstone Connections/Junior PowerPoints as PDFs) | `app/(tabs)/more/sabbath-school*` | `database/sabbathSchool.ts`, `services/sabbathSchoolSync.ts`, `services/sabbathPdfSync.ts` |
@@ -50,13 +50,15 @@ exists and where, not a changelog of every edit.
 | Reminders/notifications | `app/(tabs)/more/notifications.tsx` | `database/reminders.ts`, `services/notifications.ts` |
 | Topical Verses (anxiety, grief, joy, etc.) | `app/(tabs)/more/topical-verses*` | `database/topicalVerses.ts` |
 | Children's Sermons (~30 object lessons) | `app/(tabs)/more/childrens-sermons*` | `database/childrensSermons.ts` |
-| AI Bible Assistant (offline, on-device LLM — in progress) | `app/(tabs)/more/ai-assistant.tsx` | `services/aiModel.ts` |
+| AI Bible Assistant (online only via Groq) | `app/(tabs)/more/ai-assistant.tsx` | `services/aiAssistant.ts`, `services/groqAssistant.ts` |
+| Automatic background downloads + retries | `services/assetDownloads.ts`, `services/backgroundDownloads.ts` | `constants/remoteAssets.ts`, Android `AssetDownloadWorker.kt` |
+| Home-screen widgets (add from Settings) | `app/(tabs)/more/widgets.tsx` | `widgets/*`, `services/widgetSync.ts`, `services/widgetPin.ts` |
 
 ## Content sourcing and licensing notes
 
-- **Bible translations**: NHEB, KJV, ASV, MKJV (public domain/permissive), SNA (Shona,
-  CC BY-SA 4.0, eBible.org). NKJV was requested but is copyrighted — MKJV was used
-  instead by explicit agreement.
+- **Bible translations**: KJV and SNA (Shona, CC BY-SA 4.0, eBible.org) are bundled;
+  other translations (including NKJV, NIV, ESV, NLT, CEV, NDB) auto-download from the
+  AdventCompass-Assets repo under their respective licenses.
 - **Hymnals**: sourced from the local Cis Android app's bundled data (Apache 2.0
   compilation) for English/Shona/Ndebele SDA hymnals.
 - **Ellen G. White books**: the ellenwhite.info-hosted titles are public domain

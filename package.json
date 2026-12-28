@@ -1,11 +1,14 @@
 {
   "name": "adventcompass",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "Apache-2.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo-google-fonts/arimo": "^0.4.3",
     "@expo-google-fonts/lora": "^0.4.2",
+    "@expo-google-fonts/poppins": "^0.4.1",
     "@expo-google-fonts/raleway": "^0.4.2",
+    "@expo-google-fonts/roboto": "^0.4.3",
     "@expo/metro-runtime": "~57.0.3",
     "@expo/vector-icons": "^15.0.2",
     "expo": "~57.0.4",
@@ -27,7 +30,6 @@
     "expo-sqlite": "~57.0.0",
     "expo-status-bar": "~57.0.0",
     "expo-system-ui": "~57.0.0",
-    "llama.rn": "^0.12.6",
     "moti": "^0.30.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",

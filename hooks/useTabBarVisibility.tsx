@@ -21,47 +21,46 @@ export function useTabBarVisibility(): TabBarVisibility {
   return ctx;
 }
 
-const TAB_ROOTS = new Set(['/', '/bible', '/hymnal', '/notes', '/more']);
+function cleanSegments(segments: readonly string[]) {
+  return segments.filter((segment) => {
+    if (!segment) return false;
+    if (segment.startsWith('(') && segment.endsWith(')')) return false;
+    return segment !== 'index';
+  });
+}
+
+// The chapter reader lives at /bible/<book>/<chapter>. It is a full-screen reading
+// surface, so the floating tab bar must never be visible on it, regardless of which
+// screen opened it (Home, Devotions, Reading Plans, Search, a note, etc.).
+export function isBibleChapterRoute(pathname: string, routeSegments?: readonly string[]) {
+  const pathSegs = cleanSegments(pathname.split('/'));
+  if (pathSegs[0] === 'bible' && pathSegs.length >= 3) return true;
+
+  // Fallback for the raw navigator segments, which use the dynamic route tokens.
+  const rawSegs = routeSegments ? cleanSegments(routeSegments) : [];
+  return rawSegs[0] === 'bible' && rawSegs.length >= 3;
+}
 
 export function isTabBarShown(
   pathname: string,
   _scrollVisible?: boolean,
   routeSegments?: string[],
-  tablet = false
+  _tablet = false
 ) {
-  const parts = (routeSegments ?? []).filter((s) => !s.startsWith('('));
-  if (tablet) {
-    const root = parts[0] === 'index' ? '' : parts[0];
-    if (root === 'bible-scroll') return false;
-    const path = pathname.replace(/\/+$/, '') || '/';
-    if (path === '/bible-scroll' || path.startsWith('/bible-scroll/')) return false;
-    return true;
-  }
-  if (parts.length) {
-    const root = parts[0] === 'index' ? '' : parts[0];
-    if (root === 'bible') {
-      if (parts.length <= 1) return true;
-      if (parts.length >= 3) return false;
-      return parts[1] !== 'search' && parts[1] !== 'bookmarks';
-    }
-    if (root === 'hymnal') return parts.length <= 2;
-    if (root === 'bible-scroll') return false;
-    return parts.length <= 1;
-  }
+  if (isBibleChapterRoute(pathname, routeSegments)) return false;
 
   const path = pathname.replace(/\/+$/, '') || '/';
-  if (TAB_ROOTS.has(path)) return true;
-  if (path.startsWith('/hymnal/')) {
-    const segments = path.split('/').filter(Boolean);
-    return segments.length <= 2;
+  const segs = cleanSegments(path.split('/'));
+  if (segs.length === 0) return true;
+
+  const root = segs[0];
+  if (root === 'bible') {
+    if (segs.length <= 1) return true;
+    return segs[1] !== 'search' && segs[1] !== 'bookmarks';
   }
-  if (path.startsWith('/bible/')) {
-    const segs = path.split('/').filter(Boolean);
-    if (segs.length >= 3) return false;
-    if (segs[1] === 'search' || segs[1] === 'bookmarks') return false;
-    return true;
-  }
-  return false;
+  if (root === 'hymnal') return segs.length <= 2;
+  if (root === 'bible-scroll') return false;
+  return segs.length <= 1;
 }
 
 export const FLOATING_TAB_SCROLL_PADDING = 96;

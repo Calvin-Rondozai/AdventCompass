@@ -170,6 +170,7 @@ export default function ChildrensSermonScreen() {
         <HighlightActionBar
           wordCount={pending.end - pending.start + 1}
           selectedText={sliceByWordRange(paragraphs[pending.block] ?? '', pending.start, pending.end)}
+          reference={`${sermon.title}${sermon.scriptureRef ? ` (${sermon.scriptureRef})` : ''}`}
           hasExistingHighlight={overlapping.length > 0}
           onPickColor={applyColor}
           onRemove={applyRemove}

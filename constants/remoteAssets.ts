@@ -1,6 +1,6 @@
 // Hosted at https://github.com/Calvin-Rondozai/AdventCompass-Assets — Bibles (except the
-// bundled Shona SNA), EGW books, hymn tunes, and sheet-music scans are downloaded from
-// here on demand and kept on device for offline use.
+// bundled Shona SNA and KJV), EGW books, hymn tunes, and sheet-music scans are downloaded
+// from here on demand and kept on device for offline use.
 const ASSET_PATH = (path: string) => path.replace(/^\//, '');
 
 // jsDelivr is a CDN in front of GitHub and is typically much faster than raw.githubusercontent.com.
@@ -25,15 +25,9 @@ export type RemoteBibleInfo = {
   path: string;
 };
 
-// ASV is no longer offered. Remaining translations (including NKJV) download from the assets repo.
+// SNA and KJV are bundled in the app. ASV is no longer offered. Remaining translations
+// (including NKJV) download from the assets repo.
 export const REMOTE_BIBLES: RemoteBibleInfo[] = [
-  {
-    code: 'KJV',
-    name: 'King James Version (1769)',
-    language: 'English',
-    license: 'Public domain',
-    path: 'bible/kjv.json',
-  },
   {
     code: 'NKJV',
     name: 'New King James Version',

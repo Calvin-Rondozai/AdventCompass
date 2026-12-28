@@ -21,7 +21,6 @@ import { getCommentaryVersesForChapter } from '@/database/sdaCommentary';
 import { getLocalizedBookName } from '@/database/bookNames';
 import { useReadingPosition } from '@/hooks/useReadingPosition';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
-import { useScrollToHideTabBar, useTabBarVisibility } from '@/hooks/useTabBarVisibility';
 import { useReadAloud } from '@/hooks/useReadAloud';
 import { synthesizeChunksToFile } from '@/services/ttsFileEngine';
 import { useAudioPlayerContext } from '@/contexts/AudioPlayerProvider';
@@ -42,8 +41,6 @@ export default function ChapterReaderScreen() {
   const navigation = useNavigation();
   const { setPosition } = useReadingPosition();
   const { translation, setTranslation } = useBibleTranslation();
-  const { setVisible: setTabBarVisible } = useTabBarVisibility();
-  const { onScroll, scrollEventThrottle } = useScrollToHideTabBar();
   const { book: rawBook, chapter: rawChapter, verse: rawVerse } = useLocalSearchParams<{
     book: string;
     chapter: string;
@@ -223,12 +220,6 @@ export default function ChapterReaderScreen() {
       ),
     });
   }, [navigation, book, chapter, translation, theme, compareTranslation, goBack, readAloudOpen, toggleReadAloudOpen, openChapterPicker, openVersionSheet, openCompareSheet]);
-
-  // Restore the tab bar whenever this screen loses focus or unmounts, so it doesn't
-  // stay hidden after navigating away mid-scroll.
-  useEffect(() => {
-    return () => setTabBarVisible(true);
-  }, [setTabBarVisible]);
 
   useEffect(() => {
     let cancelled = false;
@@ -538,8 +529,6 @@ export default function ChapterReaderScreen() {
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xl }}
-          onScroll={onScroll}
-          scrollEventThrottle={scrollEventThrottle}
           showsVerticalScrollIndicator={false}
         >
           <AdaptiveContent>

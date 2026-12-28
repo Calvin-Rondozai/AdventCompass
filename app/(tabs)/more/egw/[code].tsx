@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -12,6 +12,7 @@ import { enqueueEgwBook } from '@/services/assetDownloads';
 import { useHeaderSearch } from '@/components/navigation/useHeaderSearch';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Body, Label } from '@/components/ui/Typography';
 
 export default function EgwChapterListScreen() {
@@ -27,6 +28,7 @@ export default function EgwChapterListScreen() {
   const assets = useAssetDownloads();
   const ready = !assets.hydrated || assets.isEgwReady(code ?? '');
   const busy = assets.isQueued(`egw:${code}`) || assets.current?.id === `egw:${code}`;
+  const percent = assets.progressFor(`egw:${code}`);
   const title = EGW_BOOK_LIST.find((b) => b.code === code)?.title ?? '';
 
   useEffect(() => {
@@ -80,10 +82,19 @@ export default function EgwChapterListScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg }}>
         <Body style={{ color: theme.colors.textMuted, textAlign: 'center', marginBottom: theme.spacing.md }}>
-          {busy ? 'Downloading this book for offline reading…' : 'This book is not on your device yet.'}
+          {busy
+            ? `Downloading this book for offline reading… ${percent === null ? '' : `${percent}%`}`
+            : 'This book is not on your device yet.'}
         </Body>
         {busy ? (
-          <ActivityIndicator color={theme.colors.primary} />
+          <View style={{ width: '72%', maxWidth: 260 }}>
+            <ProgressBar
+              progress={percent === null ? 0 : percent / 100}
+              color={theme.colors.primary}
+              trackColor={theme.colors.border}
+              height={6}
+            />
+          </View>
         ) : (
           <PressableScale
             onPress={() => {

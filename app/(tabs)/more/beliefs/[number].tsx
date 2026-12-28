@@ -107,6 +107,7 @@ export default function BeliefDetailScreen() {
         <HighlightActionBar
           wordCount={pending.end - pending.start + 1}
           selectedText={sliceByWordRange(belief.content.split('\n\n')[pending.block] ?? '', pending.start, pending.end)}
+          reference={`Fundamental Belief ${belief.number}: ${belief.title}`}
           hasExistingHighlight={overlapping.length > 0}
           onPickColor={applyColor}
           onRemove={applyRemove}

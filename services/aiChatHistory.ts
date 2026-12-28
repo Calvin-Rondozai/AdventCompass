@@ -25,7 +25,3 @@ export function saveChatHistory(db: SQLiteDatabase, messages: StoredChatMessage[
   const trimmed = messages.length > MAX_STORED_MESSAGES ? messages.slice(messages.length - MAX_STORED_MESSAGES) : messages;
   setKv(db, CHAT_HISTORY_KEY, JSON.stringify(trimmed)).catch(() => {});
 }
-
-export async function clearChatHistory(db: SQLiteDatabase): Promise<void> {
-  await setKv(db, CHAT_HISTORY_KEY, JSON.stringify([]));
-}

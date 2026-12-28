@@ -1,0 +1,111 @@
+import { AppRegistry } from 'react-native';
+import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { Directory, File, Paths } from 'expo-file-system';
+
+import { DATABASE_NAME, migrateDbIfNeeded } from '@/database/migrate';
+import {
+  enqueueAllMissingAssets,
+  hasActiveAssetDownloads,
+  hasMissingRemoteAssets,
+  waitForAssetQueueIdle,
+} from '@/services/assetDownloads';
+import { syncSabbathSchool, syncSpecificQuarter } from '@/services/sabbathSchoolSync';
+import { syncPdfDivision } from '@/services/sabbathPdfSync';
+
+export const BACKGROUND_DOWNLOAD_TASK = 'AdventAssetDownloadTask';
+
+// Keep one pass comfortably under WorkManager's ~10 minute worker limit so the pass can
+// save its state and let the next chained worker pick up where it stopped.
+const PASS_BUDGET_MS = 8 * 60 * 1000;
+const STATE_DIR = 'remote-assets';
+const STATE_FILE = 'background-download-state.json';
+
+function stateFile(): File {
+  const dir = new Directory(Paths.document, STATE_DIR);
+  if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+  return new File(Paths.document, STATE_DIR, STATE_FILE);
+}
+
+// Native AssetDownloadWorker reads this JSON after the headless task finishes to decide
+// whether another WorkManager pass should be queued immediately.
+function writeBackgroundState(pending: boolean): void {
+  try {
+    stateFile().write(JSON.stringify({ pending, updatedAt: new Date().toISOString() }));
+  } catch (error) {
+    console.warn('Could not write background download state', error);
+  }
+}
+
+// Downloads every regular Sabbath School division that isn't on the device yet (current
+// standard quarter in English and chiShona, Easy Reading, InVerse, and the two PDF
+// divisions). Shared by the foreground launch hook and the background worker.
+export async function syncAutoSabbathSchool(db: SQLiteDatabase): Promise<void> {
+  // These share module-level singleton tasks, so run them one after another rather than
+  // having a second call just attach to the first one's in-flight promise.
+  const steps: (() => Promise<unknown>)[] = [
+    () => syncSabbathSchool(db),
+    () => syncSpecificQuarter(db, 'en', '-er'),
+    () => syncSpecificQuarter(db, 'en', '-cq'),
+    () => syncPdfDivision(db, '-cc'),
+    () => syncPdfDivision(db, '-pp'),
+  ];
+  for (const step of steps) {
+    try {
+      await step();
+    } catch {
+      // Each sync retries on the next background pass.
+    }
+  }
+}
+
+let inFlightTask: Promise<void> | null = null;
+
+async function executeBackgroundDownloadPass(): Promise<void> {
+  writeBackgroundState(true);
+  const db = openDatabaseSync(DATABASE_NAME);
+  let pending = true;
+  try {
+    await migrateDbIfNeeded(db);
+    await enqueueAllMissingAssets(db, { background: true });
+
+    const work = Promise.allSettled([
+      waitForAssetQueueIdle(),
+      syncAutoSabbathSchool(db),
+    ]);
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timedOut = await Promise.race([
+      work.then(() => false),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(true), PASS_BUDGET_MS);
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+
+    const missing = await hasMissingRemoteAssets(db);
+    pending = timedOut || missing || hasActiveAssetDownloads();
+  } catch (error) {
+    console.warn('Background download pass failed', error);
+    pending = true;
+  } finally {
+    writeBackgroundState(pending);
+  }
+}
+
+// Registers the headless entry point invoked by the native Android worker. Runs outside
+// the React tree (same pattern as the home-screen widget task handler), so it opens the
+// database directly and stays strictly module-level.
+export function runBackgroundDownloadTask(): Promise<void> {
+  if (!inFlightTask) {
+    inFlightTask = executeBackgroundDownloadPass().finally(() => {
+      inFlightTask = null;
+    });
+  }
+  return inFlightTask;
+}
+
+export function registerBackgroundDownloadTask(): void {
+  AppRegistry.registerHeadlessTask(BACKGROUND_DOWNLOAD_TASK, () => async () => {
+    await runBackgroundDownloadTask();
+  });
+}

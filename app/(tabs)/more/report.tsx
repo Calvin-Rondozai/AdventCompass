@@ -79,6 +79,11 @@ export default function ReportScreen() {
   );
 
   const beat = data.records.beatApp || data.records.beatScroll;
+  const hasReading = data.reading.some((d) => d.value > 0);
+  const hasPrayer = data.prayer.some((d) => d.value > 0);
+  const hasWater = data.water.some((d) => d.value > 0);
+  const hasAppTime = data.appTime.some((d) => d.value > 0);
+  const hasScrollTime = data.scrollTime.some((d) => d.value > 0);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
@@ -112,38 +117,44 @@ export default function ReportScreen() {
           </AnimatedCard>
         )}
 
-        <AnimatedCard delay={40} style={{ width: '100%' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: theme.spacing.sm }}>
-            <BookOpen size={16} color={theme.colors.primary} />
-            <Label>Bible study</Label>
-          </View>
-          <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
-            Days completed this week
-          </Body>
-          <BarChart animateKey={animKey} data={data.reading} formatValue={(v) => (v ? '✓' : '')} />
-        </AnimatedCard>
+        {hasReading && (
+          <AnimatedCard delay={40} style={{ width: '100%' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: theme.spacing.sm }}>
+              <BookOpen size={16} color={theme.colors.primary} />
+              <Label>Bible study</Label>
+            </View>
+            <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
+              Days completed this week
+            </Body>
+            <BarChart animateKey={animKey} data={data.reading} formatValue={(v) => (v ? '✓' : '')} />
+          </AnimatedCard>
+        )}
 
-        <AnimatedCard delay={80} style={{ width: '100%' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: theme.spacing.sm }}>
-            <HeartHandshake size={16} color={theme.colors.accent} />
-            <Label>Prayer</Label>
-          </View>
-          <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
-            Days you prayed this week
-          </Body>
-          <BarChart animateKey={animKey} data={data.prayer} color={theme.colors.accent} formatValue={(v) => (v ? '✓' : '')} />
-        </AnimatedCard>
+        {hasPrayer && (
+          <AnimatedCard delay={80} style={{ width: '100%' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: theme.spacing.sm }}>
+              <HeartHandshake size={16} color={theme.colors.accent} />
+              <Label>Prayer</Label>
+            </View>
+            <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
+              Days you prayed this week
+            </Body>
+            <BarChart animateKey={animKey} data={data.prayer} color={theme.colors.accent} formatValue={(v) => (v ? '✓' : '')} />
+          </AnimatedCard>
+        )}
 
-        <AnimatedCard delay={120} style={{ width: '100%' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: theme.spacing.sm }}>
-            <Droplets size={16} color={theme.colors.primary} />
-            <Label>Water</Label>
-          </View>
-          <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
-            Cups logged each day
-          </Body>
-          <BarChart animateKey={animKey} data={data.water.map((d) => ({ ...d, value: mlToCups(d.value) }))} />
-        </AnimatedCard>
+        {hasWater && (
+          <AnimatedCard delay={120} style={{ width: '100%' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: theme.spacing.sm }}>
+              <Droplets size={16} color={theme.colors.primary} />
+              <Label>Water</Label>
+            </View>
+            <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
+              Cups logged each day
+            </Body>
+            <BarChart animateKey={animKey} data={data.water.map((d) => ({ ...d, value: mlToCups(d.value) }))} />
+          </AnimatedCard>
+        )}
 
         <AnimatedCard delay={160} style={{ width: '100%' }}>
           <Label style={{ marginBottom: theme.spacing.sm }}>Study history</Label>
@@ -178,35 +189,39 @@ export default function ReportScreen() {
           )}
         </AnimatedCard>
 
-        <AnimatedCard delay={200} style={{ width: '100%' }}>
-          <Label style={{ marginBottom: theme.spacing.sm }}>Time in app</Label>
-          <Heading style={{ fontSize: theme.fontSize.lg, marginBottom: 4 }}>
-            {formatDuration(data.appTime.reduce((sum, d) => sum + d.value, 0))}
-          </Heading>
-          <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
-            This week · last visit {formatDuration(data.records.lastAppMs)} · best {formatDuration(data.records.recordAppMs)}
-          </Body>
-          <BarChart animateKey={animKey} data={data.appTime} formatValue={(v) => (v ? formatDuration(v) : '')} />
-        </AnimatedCard>
+        {hasAppTime && (
+          <AnimatedCard delay={200} style={{ width: '100%' }}>
+            <Label style={{ marginBottom: theme.spacing.sm }}>Time in app</Label>
+            <Heading style={{ fontSize: theme.fontSize.lg, marginBottom: 4 }}>
+              {formatDuration(data.appTime.reduce((sum, d) => sum + d.value, 0))}
+            </Heading>
+            <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
+              This week · last visit {formatDuration(data.records.lastAppMs)} · best {formatDuration(data.records.recordAppMs)}
+            </Body>
+            <BarChart animateKey={animKey} data={data.appTime} formatValue={(v) => (v ? formatDuration(v) : '')} />
+          </AnimatedCard>
+        )}
 
-        <AnimatedCard delay={240} style={{ width: '100%' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: theme.spacing.sm }}>
-            <Flame size={16} color={theme.colors.accent} />
-            <Label>Bible Scroll</Label>
-          </View>
-          <Heading style={{ fontSize: theme.fontSize.lg, marginBottom: 4 }}>
-            {formatDuration(data.scrollTime.reduce((sum, d) => sum + d.value, 0))}
-          </Heading>
-          <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
-            This week · last visit {formatDuration(data.records.lastScrollMs)} · best {formatDuration(data.records.recordScrollMs)}
-          </Body>
-          <BarChart
-            animateKey={animKey}
-            data={data.scrollTime}
-            color={theme.colors.accent}
-            formatValue={(v) => (v ? formatDuration(v) : '')}
-          />
-        </AnimatedCard>
+        {hasScrollTime && (
+          <AnimatedCard delay={240} style={{ width: '100%' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: theme.spacing.sm }}>
+              <Flame size={16} color={theme.colors.accent} />
+              <Label>Bible Scroll</Label>
+            </View>
+            <Heading style={{ fontSize: theme.fontSize.lg, marginBottom: 4 }}>
+              {formatDuration(data.scrollTime.reduce((sum, d) => sum + d.value, 0))}
+            </Heading>
+            <Body style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginBottom: theme.spacing.sm }}>
+              This week · last visit {formatDuration(data.records.lastScrollMs)} · best {formatDuration(data.records.recordScrollMs)}
+            </Body>
+            <BarChart
+              animateKey={animKey}
+              data={data.scrollTime}
+              color={theme.colors.accent}
+              formatValue={(v) => (v ? formatDuration(v) : '')}
+            />
+          </AnimatedCard>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

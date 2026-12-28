@@ -3,14 +3,22 @@ import { useColorScheme } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { getKv, setKv } from '@/database/kv';
 import { darkColors, lightColors, ThemeColors } from './colors';
-import { fontFamily, fontSize as baseFontSize, lineHeight as baseLineHeight } from './typography';
+import {
+  fontFamilies,
+  fontFamily as baseFontFamily,
+  fontSize as baseFontSize,
+  lineHeight as baseLineHeight,
+  type FontFamilyPreference,
+} from './typography';
 import { motion, radius, shadow, spacing } from './spacing';
 
+export type { FontFamilyPreference };
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type FontSizePreference = 'small' | 'medium' | 'large';
 
 const THEME_PREFERENCE_KEY = 'theme_preference';
 const FONT_SIZE_KEY = 'font_size_preference';
+const FONT_FAMILY_KEY = 'font_family_preference';
 const FONT_SCALE: Record<FontSizePreference, number> = { small: 0.9, medium: 1, large: 1.18 };
 
 function scaleMap<T extends Record<string, number>>(source: T, scale: number): T {
@@ -21,6 +29,10 @@ function scaleMap<T extends Record<string, number>>(source: T, scale: number): T
   return next;
 }
 
+function isFontFamilyPreference(value: string | null): value is FontFamilyPreference {
+  return value !== null && value in fontFamilies;
+}
+
 type Theme = {
   colors: ThemeColors;
   scheme: 'light' | 'dark';
@@ -28,7 +40,9 @@ type Theme = {
   setPreference: (preference: ThemePreference) => void;
   fontSizePreference: FontSizePreference;
   setFontSizePreference: (size: FontSizePreference) => void;
-  fontFamily: typeof fontFamily;
+  fontFamilyPreference: FontFamilyPreference;
+  setFontFamilyPreference: (family: FontFamilyPreference) => void;
+  fontFamily: typeof baseFontFamily;
   fontSize: typeof baseFontSize;
   lineHeight: typeof baseLineHeight;
   spacing: typeof spacing;
@@ -44,6 +58,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const [preference, setPreferenceState] = useState<ThemePreference>('system');
   const [fontSizePreference, setFontSizeState] = useState<FontSizePreference>('medium');
+  const [fontFamilyPreference, setFontFamilyState] = useState<FontFamilyPreference>('default');
 
   useEffect(() => {
     getKv(db, THEME_PREFERENCE_KEY)
@@ -54,6 +69,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     getKv(db, FONT_SIZE_KEY)
       .then((value) => {
         if (value === 'small' || value === 'medium' || value === 'large') setFontSizeState(value);
+      })
+      .catch(() => {});
+    getKv(db, FONT_FAMILY_KEY)
+      .then((value) => {
+        if (isFontFamilyPreference(value)) setFontFamilyState(value);
       })
       .catch(() => {});
   }, [db]);
@@ -68,6 +88,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setKv(db, FONT_SIZE_KEY, next).catch(() => {});
   };
 
+  const setFontFamilyPreference = (next: FontFamilyPreference) => {
+    setFontFamilyState(next);
+    setKv(db, FONT_FAMILY_KEY, next).catch(() => {});
+  };
+
   const scheme = preference === 'system' ? systemScheme : preference;
   const scale = FONT_SCALE[fontSizePreference];
 
@@ -79,7 +104,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setPreference,
       fontSizePreference,
       setFontSizePreference,
-      fontFamily,
+      fontFamilyPreference,
+      setFontFamilyPreference,
+      fontFamily: fontFamilies[fontFamilyPreference],
       fontSize: scaleMap(baseFontSize, scale),
       lineHeight: scaleMap(baseLineHeight, scale),
       spacing,
@@ -88,7 +115,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       shadow,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scheme, preference, fontSizePreference]
+    [scheme, preference, fontSizePreference, fontFamilyPreference]
   );
 
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;

@@ -2,7 +2,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 export type HabitType = 'bible_study' | 'prayer' | 'water' | 'exercise';
 
-export const WATER_GOAL_ML = 2000;
+// 4 cups (1 liter) is the default daily water goal.
+export const WATER_GOAL_ML = 1000;
 export const WATER_STEP_ML = 250;
 export const EXERCISE_GOAL_MIN = 30;
 export const EXERCISE_STEP_MIN = 10;

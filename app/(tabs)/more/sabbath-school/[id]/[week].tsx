@@ -516,6 +516,7 @@ export default function SabbathLessonReaderScreen() {
             pending.start,
             pending.end
           )}
+          reference={`${lesson.title}, ${lesson.days[activeDay]?.title ?? DAY_NAMES[activeDay] ?? ''}`}
           hasExistingHighlight={overlappingHighlights.length > 0}
           onPickColor={applyHighlight}
           onRemove={removeOverlapping}

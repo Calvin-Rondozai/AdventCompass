@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { Download, Pause, Play } from '@/components/ui/Icon';
@@ -14,6 +14,7 @@ import { useAudioPlayerContext } from '@/contexts/AudioPlayerProvider';
 import { showAlert } from '@/components/ui/AppAlert';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Body } from '@/components/ui/Typography';
 import { ZoomableImage } from '@/components/ui/ZoomableImage';
 
@@ -31,14 +32,18 @@ export default function HymnSheetMusicScreen() {
   const audioReady = hasHymnAudio(num);
   const audioOffered = isHymnAudioOffered(num);
   const audioBusy = assets.isQueued(`hymn-audio:${num}`) || assets.current?.id === `hymn-audio:${num}`;
+  const audioPercent = assets.progressFor(`hymn-audio:${num}`);
+  const sheetPercent = assets.progressFor(`hymn-sheet:${num}`);
   const { nowPlaying, playing, play, pause, resume } = useAudioPlayerContext();
   const [zoomedPages, setZoomedPages] = useState<Record<number, boolean>>({});
   const anyPageZoomed = Object.values(zoomedPages).some(Boolean);
 
   useEffect(() => {
+    // No implicit audio download here — audio is fetched only when the user presses Play
+    // (or if audio is already available it plays immediately). This avoids silently
+    // pulling an audio file just because the screen mounted on a slow connection.
     if (sheetOffered && !sheetReady) enqueueHymnSheet(num);
-    if (audioOffered && !audioReady) enqueueHymnAudio(num);
-  }, [num, sheetOffered, sheetReady, audioOffered, audioReady]);
+  }, [num, sheetOffered, sheetReady]);
 
   const isThisPlaying = !!nowPlaying && nowPlaying.title.startsWith(`${num}.`);
 
@@ -72,6 +77,10 @@ export default function HymnSheetMusicScreen() {
           {isThisPlaying && playing ? (
             <Pause size={20} color={theme.colors.primary} strokeWidth={1.75} />
           ) : audioBusy ? (
+            <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold, fontSize: theme.fontSize.xs }}>
+              {audioPercent === null ? '…' : `${audioPercent}%`}
+            </Body>
+          ) : audioOffered && !audioReady ? (
             <Download size={20} color={theme.colors.primary} strokeWidth={1.75} />
           ) : (
             <Play
@@ -83,7 +92,7 @@ export default function HymnSheetMusicScreen() {
         </PressableScale>
       ),
     });
-  }, [navigation, hymn, theme, handlePlay, isThisPlaying, playing, audioBusy, audioReady]);
+  }, [navigation, hymn, theme, handlePlay, isThisPlaying, playing, audioBusy, audioReady, audioPercent, audioOffered]);
 
   if (!hymn) return <PageLoader />;
 
@@ -97,10 +106,17 @@ export default function HymnSheetMusicScreen() {
           <View style={{ alignItems: 'center', marginTop: theme.spacing.xxl, gap: theme.spacing.md }}>
             {sheetOffered && !sheetReady ? (
               <>
-                <ActivityIndicator color={theme.colors.primary} />
                 <Body style={{ color: theme.colors.textMuted, textAlign: 'center' }}>
-                  Downloading sheet music…
+                  Downloading sheet music… {sheetPercent === null ? '' : `${sheetPercent}%`}
                 </Body>
+                <View style={{ width: '72%', maxWidth: 260 }}>
+                  <ProgressBar
+                    progress={sheetPercent === null ? 0 : sheetPercent / 100}
+                    color={theme.colors.primary}
+                    trackColor={theme.colors.border}
+                    height={6}
+                  />
+                </View>
               </>
             ) : (
               <Body style={{ color: theme.colors.textMuted, textAlign: 'center' }}>

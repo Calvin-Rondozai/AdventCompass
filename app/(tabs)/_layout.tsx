@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Tabs, usePathname, useSegments, router } from 'expo-router';
-import { BookOpen, Home, MoreHorizontal, Music, Notes } from '@/components/ui/Icon';
+import { BookOpen, Home, Menu, Music, Notes } from '@/components/ui/Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useIsTablet, useTabletRailInset } from '@/hooks/useBreakpoint';
@@ -38,7 +38,6 @@ export default function TabsLayout() {
       <Tabs
         initialRouteName="index"
         tabBar={(props) => <FloatingTabBar {...props} />}
-        sceneContainerStyle={tablet && visible ? { paddingLeft: railInset } : undefined}
         screenOptions={{
           headerShown: false,
           tabBarShowLabel: true,
@@ -96,7 +95,7 @@ export default function TabsLayout() {
         options={{
           title: 'More',
           tabBarIcon: ({ focused, color }) => (
-            <AnimatedTabIcon Icon={MoreHorizontal} focused={focused} color={color as string} dotColor={theme.colors.primary} haloColor={theme.colors.primarySoft} />
+            <AnimatedTabIcon Icon={Menu} focused={focused} color={color as string} dotColor={theme.colors.primary} haloColor={theme.colors.primarySoft} />
           ),
         }}
       />

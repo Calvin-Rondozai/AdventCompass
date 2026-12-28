@@ -5,7 +5,7 @@
 ![expo](https://img.shields.io/badge/Expo-SDK%2057-000020?logo=expo)
 ![offline](https://img.shields.io/badge/offline--first-yes-brightgreen)
 
-**Current release: 1.1.0** (Android, package `com.rondozaicalvin.adventcompass`). An iOS
+**Current release: 1.2.0** (Android, package `com.rondozaicalvin.adventcompass`). An iOS
 build is on the roadmap; this release is Android-first.
 
 - [Google Play](https://play.google.com/store/apps/details?id=com.rondozaicalvin.adventcompass)
@@ -17,12 +17,14 @@ build is on the roadmap; this release is Android-first.
 
 AdventCompass is an offline-first companion for Seventh-day Adventists Built by Calvin Rondozai: Bible, hymnal,
 Ellen G. White’s writings, Bible commentary, Sabbath School, devotionals, prayer, notes,
-Hello C (on-device or optional online AI), and health tracking — in one app.
+Hello C (online AI), and health tracking — in one app.
 
-Most of that library is **bundled in the install** and copied into a local SQLite
-database on first launch. After that, reading, notes, prayer, habits, and search work
-with **no network**. A few features still need the internet (or a one-time download).
-Those are listed separately below.
+Core content is **bundled in the install** and copied into a local SQLite database on
+first launch. Additional remote resources (other Bible translations, Ellen G. White
+books, hymn audio, sheet music, and Sabbath School lessons) download automatically in
+the background, even with the app closed, and are kept usable offline afterward. Reading,
+notes, prayer, habits, and search work with **no network** once their content is present.
+Online features are listed separately below.
 
 ## How data is stored (SQLite + bundled files)
 
@@ -34,10 +36,12 @@ loads bundled content into tables:
 
 | What | Where it starts | Where it lives after first launch |
 |---|---|---|
-| Five Bible translations | `database/bibleFull.*.datjson` (opaque APK assets, not inlined in JS) | `bible` table |
-| Ellen G. White books | `database/egw*.datjson` | `egw_chapters` table |
+| KJV and Shona SNA Bibles | `database/kjvFull.datjson`, `database/bibleFull.SNA.datjson` (opaque APK assets, not inlined in JS) | `bible` table |
+| Other Bible translations | auto-downloaded from the assets repo | `bible` table |
+| Ellen G. White books | 6 commentary volumes bundled; remaining titles auto-downloaded | `egw_chapters` table |
+| Hymn audio and sheet music | auto-downloaded from the assets repo | `remote-assets/` files on device |
 | Your notes, prayer, bookmarks, highlights, habits, hymn favorites, reminders, settings | created in the app | matching SQLite tables + `app_kv` |
-| Sabbath School quarters / PDF lesson sets | downloaded when you ask | `sabbath_quarters` / `sabbath_pdf_lessons` (then readable offline) |
+| Sabbath School quarters / PDF lesson sets | auto-downloaded and refreshed in the background | `sabbath_quarters` / `sabbath_pdf_lessons` (then readable offline) |
 
 Large Bible and EGW files use the `.datjson` extension so Metro treats them as assets
 (`metro.config.js` + `database/loadJsonAsset.ts`) instead of baking tens of megabytes
@@ -52,53 +56,53 @@ cloud copy of your notes or journals.
 These work with airplane mode on, as soon as the first-launch import has finished.
 No account. No server.
 
-- **Bible** — NHEB, KJV, ASV, MKJV, Shona Contemporary (SNA): compare, highlight,
-  bookmark, search, copy/share, Read Aloud
-- **S.D.A. Bible Commentary** — volumes 1–6, verse-linked
-- **Ellen G. White library** — 49 titles, searchable, highlights, Read Aloud
-- **Hymnal** — English, chiShona, isiNdebele lyrics; bundled audio and sheet music
-  for hymns that have them; favorites and jump-to-number
+- **Bible** — KJV and Shona Contemporary (SNA) bundled; other translations
+  auto-downloaded: compare, highlight, bookmark, search, copy/share, Read Aloud
+- **S.D.A. Bible Commentary** — volumes 1–6 bundled, verse-linked
+- **Ellen G. White library** — bundled and auto-downloaded titles, searchable,
+  highlights, Read Aloud
+- **Hymnal** — English, chiShona, isiNdebele lyrics; auto-downloaded audio and sheet
+  music for hymns that have them; favorites and jump-to-number
 - **Fundamental Beliefs, topical verses, devotionals, children’s sermons, special
   days, offertory readings**, preset **reading plans**
 - **Notes** and **prayer journal** (on-device only)
 - **Health & habits** — Bible study, prayer, water, exercise, home-screen widgets
+  (add widgets from Settings → Home Screen Widgets)
 - **Reminders** — scheduled on the device (not push from a server)
 - **Sabbath greeting** — Friday uses a fixed 5pm cutover; Saturday’s end uses a
   sunset calculated **on the device** from an optional GPS reading (cached locally,
   never uploaded). If you decline location, it falls back to a fixed hour.
 
-## Needs the network once, then works offline
+## Auto-downloaded in the background
 
-- **Hello C, offline mode** — optional ~800 MB Gemma 3 1B GGUF **model download** from Hugging
-  Face (or import a GGUF you already have). After that, answers run on-device with
-  `llama.rn` against the Bible / EGW / commentary / hymns already in SQLite. Your
-  questions are not sent to a server.
-- **Sabbath School** — current quarter (English or chiShona, standard or Easy Reading)
-  is fetched from Adventech’s public lesson files when you tap download / refresh,
-  then stored in SQLite. PDF divisions (Cornerstone Connections, Junior PowerPoints)
-  are fetched from those ministries’ public sites. After download, reading and your
-  written answers work offline until you choose to check for a new quarter.
+The app queues every missing remote resource automatically (other Bible translations,
+EGW books, hymn audio, sheet music, and Sabbath School text/PDF lessons). Downloads
+use range resume, mirror failover, and persistent retries, and Android WorkManager
+keeps them going while the app is backgrounded or closed. Once downloaded, content
+is stored locally and works offline.
 
 ## Needs the internet each time you use it
 
-- **Hello C, online mode** — optional Groq cloud model for faster answers without the
-  800 MB download. Uses your connection for that session. Offline mode is the default
-  path once a model file is present.
-- **Fetching a new Sabbath School quarter or PDF set** — only the download step.
+- **Hello C (AI Bible Assistant)** — online through Groq only; questions are sent to
+  Groq for each answer. There is no offline model download.
+- **Fetching new Sabbath School quarters or PDF sets** — automatic background checks
+  still need a connection at download time.
 - Opening **Terms of Use** / **Privacy Policy** “on the web”, hymn-credit links, or
   sharing the app — ordinary browser / share-sheet network use, not required to study.
 
-Fonts (Lora, Raleway) ship in the app via Expo Google Fonts packages; they are not
-fetched at runtime.
+Fonts (Lora, Raleway, Roboto, Arial-compatible Arimo, Poppins) ship in the app via Expo
+Google Fonts packages; they are not fetched at runtime.
 
 ## Features (this release)
 
 - Bible, commentary, EGW library, hymnal (lyrics, audio, sheet music)
-- Hello C — offline after model download, or online via Groq when configured
-- Sabbath School with auto-download when online, then local cache
+- Automatic background downloading and retrying of remote resources
+- Hello C — online AI through Groq when configured
+- Sabbath School with automatic background sync, then local cache
 - Reading plans, Fundamental Beliefs, topical verses, devotionals, children’s
   sermons, special days, offertory readings
-- Notes, prayer journal, health tracking, widgets, Sabbath greeting, local reminders
+- Notes, prayer journal, health tracking, home-screen widgets, Sabbath greeting,
+  local reminders
 
 ## Getting started (development)
 
@@ -107,8 +111,8 @@ npm install
 npx expo start
 ```
 
-Requires a dev client for notifications (`npx expo run:android`). Expo Go does not
-cover widgets, exact-time reminders, or the on-device model.
+Requires a dev client or release build (`npx expo run:android`). Expo Go does not
+cover widgets, exact-time reminders, or background download work.
 
 Typecheck and bundled-asset checks (same as GitHub Actions):
 

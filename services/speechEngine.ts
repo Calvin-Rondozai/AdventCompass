@@ -7,7 +7,7 @@ import type * as SpeechModule from 'expo-speech';
 // Deferred require(), never a static top-level import: expo-speech should only be
 // touched once the user shows real intent to use Read Aloud (opening the read-aloud
 // bar or its settings), not on every one of the four reader screens' visits — same
-// class of fix as services/llm.ts (llama.rn) and services/notifications.ts
+// class of fix as services/notifications.ts
 // (expo-notifications) already apply to their own native modules.
 let Speech: typeof SpeechModule | null = null;
 export function getSpeech(): typeof SpeechModule {

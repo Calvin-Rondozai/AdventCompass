@@ -26,9 +26,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: 'AI Bible Assistant',
     paragraphs: [
-      'The assistant can run in two ways, which you choose in the app.',
-      'Offline. A language model runs on your device. Questions and answers stay local and are not sent to us or to an AI provider. The first time you use this mode, the app may download the model file from Hugging Face’s public hosting so it can run afterward without that download. That request exposes your device’s network address to Hugging Face the way any file download would; your questions are not included.',
-      'Online. If you switch the assistant to online mode, the text of your question and the conversation needed to answer it are sent to Groq’s API so a cloud model can reply. Groq processes that request under its own terms and privacy policy. Do not enter information you would not want sent over the internet. We do not operate Groq’s servers and we do not receive a copy of your chats from Groq.',
+      'Hello C uses a third-party language model through Groq’s API and requires an internet connection. The text of your question, relevant excerpts from the app’s content, and the recent conversation needed to answer it are sent to Groq so a cloud model can reply. Groq processes that request under its own terms and privacy policy. Do not enter information you would not want sent over the internet. We do not operate Groq’s servers and we do not receive a copy of your chats from Groq.',
     ],
   },
   {
@@ -48,7 +46,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: 'Children’s Privacy',
     paragraphs: [
-      'AdventCompass does not require an account and does not collect personal information from children for our own records. Optional online AI should not be used to send a child’s personal information to Groq.',
+      'AdventCompass does not require an account and does not collect personal information from children for our own records. Hello C should not be used to send a child’s personal information to Groq.',
     ],
   },
   {

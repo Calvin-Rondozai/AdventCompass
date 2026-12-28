@@ -105,10 +105,11 @@ const readme = read('README.md').toLowerCase();
 for (const needle of [
   'sqlite',
   'maranatha_one.db',
-  'fully offline after install',
+  'offline-first',
   'sabbath school',
   'hello c',
-  'model download',
+  'groq',
+  'background',
   'play.google.com/store/apps/details?id=com.rondozaicalvin.adventcompass',
   'dev_mode.md',
   'apache',

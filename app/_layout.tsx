@@ -29,14 +29,41 @@ import {
   Raleway_600SemiBold,
   Raleway_700Bold,
 } from '@expo-google-fonts/raleway';
+import {
+  Roboto_400Regular,
+  Roboto_500Medium,
+  Roboto_600SemiBold,
+  Roboto_700Bold,
+  Roboto_400Regular_Italic,
+} from '@expo-google-fonts/roboto';
+import {
+  Arimo_400Regular,
+  Arimo_500Medium,
+  Arimo_600SemiBold,
+  Arimo_700Bold,
+  Arimo_400Regular_Italic,
+} from '@expo-google-fonts/arimo';
+import {
+  Poppins_400Regular,
+  Poppins_500Medium,
+  Poppins_600SemiBold,
+  Poppins_700Bold,
+  Poppins_400Regular_Italic,
+} from '@expo-google-fonts/poppins';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { useUsageTracker } from '@/hooks/useUsageTracker';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/database/migrate';
 import { TabBarVisibilityProvider } from '@/hooks/useTabBarVisibility';
 import { AudioPlayerProvider } from '@/contexts/AudioPlayerProvider';
 import { startAssetDownloads } from '@/services/assetDownloads';
-import { syncSabbathSchool } from '@/services/sabbathSchoolSync';
-import { ensureNotificationSetup, refreshSabbathSchoolReminder, scheduleSpecialDayNotifications } from '@/services/notifications';
+import { ensureBundledBibles } from '@/database/loadFullBible';
+import { syncAutoSabbathSchool } from '@/services/backgroundDownloads';
+import {
+  ensureNotificationSetup,
+  refreshDailyVerseNotifications,
+  refreshSabbathSchoolReminder,
+  scheduleSpecialDayNotifications,
+} from '@/services/notifications';
 import { AppAlertHost } from '@/components/ui/AppAlert';
 import { AppSplash } from '@/components/ui/AppSplash';
 // Registers the foreground notification handler on every launch — reminders are
@@ -58,21 +85,37 @@ export default function RootLayout() {
     Raleway_500Medium,
     Raleway_600SemiBold,
     Raleway_700Bold,
+    Roboto_400Regular,
+    Roboto_500Medium,
+    Roboto_600SemiBold,
+    Roboto_700Bold,
+    Roboto_400Regular_Italic,
+    Arimo_400Regular,
+    Arimo_500Medium,
+    Arimo_600SemiBold,
+    Arimo_700Bold,
+    Arimo_400Regular_Italic,
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
+    Poppins_400Regular_Italic,
   });
   const [dbReady, setDbReady] = useState(false);
+  const [jsSplashDone, setJsSplashDone] = useState(false);
 
   const appReady = fontsLoaded && dbReady;
   const nativeSplashHidden = useRef(false);
 
-  // The native OS splash can only show the centered icon (Android 12+ gives no room
-  // for a tagline). Hand off to our JS-rendered splash as soon as it has laid out —
-  // it keeps the same background/icon and adds the "Powered by Hello C" tag at the
-  // bottom — and it stays up until the app is actually ready below.
+  // Hide the native OS splash as soon as the JS splash has drawn its first frame.
+  // The JS splash carries the exact same centered icon, so the hand-off is invisible
+  // and the native splash is only up for the time the OS needs to boot JS.
   const handOffFromNativeSplash = useCallback(() => {
-    if (nativeSplashHidden.current) return;
+    if (nativeSplashHidden.current) return Promise.resolve();
     nativeSplashHidden.current = true;
-    SplashScreen.hideAsync().catch(() => {});
+    return SplashScreen.hideAsync().catch(() => {});
   }, []);
+  const handleJsSplashHidden = useCallback(() => setJsSplashDone(true), []);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -92,7 +135,9 @@ export default function RootLayout() {
             </ThemeProvider>
           </SQLiteProvider>
         )}
-        {!appReady && <AppSplash onReady={handOffFromNativeSplash} />}
+        {!jsSplashDone && (
+          <AppSplash ready={appReady} onReady={handOffFromNativeSplash} onHidden={handleJsSplashHidden} />
+        )}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -192,7 +237,7 @@ function RootReady({ onReady }: { onReady: () => void }) {
       if (syncing || now - lastAttempt.current < 60_000) return;
       lastAttempt.current = now;
       syncing = true;
-      syncSabbathSchool(db)
+      syncAutoSabbathSchool(db)
         .then(() => refreshSabbathSchoolReminder(db))
         .catch(() => {})
         .finally(() => {
@@ -201,7 +246,10 @@ function RootReady({ onReady }: { onReady: () => void }) {
     };
     trySync();
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') trySync();
+      if (state === 'active') {
+        startAssetDownloads(db);
+        trySync();
+      }
     });
     return () => sub.remove();
   }, [db]);
@@ -211,11 +259,24 @@ function RootReady({ onReady }: { onReady: () => void }) {
   // same as the reminders feature already does from its own screens.
   useEffect(() => {
     ensureNotificationSetup(db)
-      .then(() => scheduleSpecialDayNotifications(db))
+      .then(() => {
+        scheduleSpecialDayNotifications(db).catch(() => {});
+        refreshDailyVerseNotifications(db).catch(() => {});
+      })
       .catch(() => {});
   }, [db]);
 
+  // Roll the daily-verse window forward whenever the app returns to the foreground, and
+  // catch up immediately if notification permission was switched on in device settings.
   useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshDailyVerseNotifications(db).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [db]);
+
+  useEffect(() => {
+    ensureBundledBibles(db).catch(() => {});
     startAssetDownloads(db);
   }, [db]);
 

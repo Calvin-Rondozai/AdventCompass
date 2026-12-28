@@ -394,6 +394,7 @@ export default function EgwChapterReaderScreen() {
         <HighlightActionBar
           wordCount={pendingWordRange.end - pendingWordRange.start + 1}
           selectedText={sliceByWordRange(paragraphs[pendingWordRange.block] ?? '', pendingWordRange.start, pendingWordRange.end)}
+          reference={`${book.title}, Chapter ${chapter.number}`}
           hasExistingHighlight={overlappingWordHighlights.length > 0}
           onPickColor={applyWordColor}
           onRemove={removeWordHighlightRange}

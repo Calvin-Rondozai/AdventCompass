@@ -217,8 +217,9 @@ async function loadVerse(
 
 async function loadEgw(db: SQLiteDatabase, exclude: Set<string>): Promise<ScrollCard | null> {
   const preferred = await pickBook(db);
-  const where = preferred && !SCROLL_TOPICS.some((t) => t.key === preferred) ? 'WHERE book_code = ?' : '';
-  const params = where ? [preferred] : [];
+  const params: string[] =
+    preferred && !SCROLL_TOPICS.some((t) => t.key === preferred) ? [preferred] : [];
+  const where = params.length > 0 ? 'WHERE book_code = ?' : '';
   const countRow = await db.getFirstAsync<{ n: number }>(
     `SELECT COUNT(*) as n FROM egw_chapters ${where}`,
     ...params

@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { TABLET_RAIL_MARGIN, TABLET_RAIL_WIDTH, useIsTablet } from '@/hooks/useBreakpoint';
-import { isTabBarShown, useTabBarVisibility } from '@/hooks/useTabBarVisibility';
+import { isBibleChapterRoute, isTabBarShown, useTabBarVisibility } from '@/hooks/useTabBarVisibility';
 
 type TabBarRoute = { key: string; name: string };
 type FloatingTabBarProps = {
@@ -22,9 +22,7 @@ type FloatingTabBarProps = {
     }
   >;
   navigation: {
-    emit: (event: { type: 'tabPress' | 'tabLongPress'; target: string; canPreventDefault?: boolean }) => {
-      defaultPrevented: boolean;
-    };
+    emit: (event: { type: 'tabPress' | 'tabLongPress'; target: string; canPreventDefault?: boolean }) => unknown;
     navigate: (name: string) => void;
   };
 };
@@ -39,19 +37,26 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
   const tablet = useIsTablet();
   const { visible: scrollVisible } = useTabBarVisibility();
   const visible = isTabBarShown(pathname, scrollVisible, segments as string[], tablet);
+  const chapterRoute = isBibleChapterRoute(pathname, segments as string[]);
 
   const hidePhone = FLOATING_TAB_BAR_HEIGHT + insets.bottom + 30;
   const hideTablet = TABLET_RAIL_WIDTH + TABLET_RAIL_MARGIN + insets.left + 24;
   const hidden = useSharedValue(visible ? 0 : 1);
 
   useEffect(() => {
+    // On a chapter reader drop the bar immediately instead of letting it slide down
+    // during the navigation transition.
+    if (chapterRoute) {
+      hidden.value = 1;
+      return;
+    }
     hidden.value = withSpring(visible ? 0 : 1, {
       damping: 22,
       stiffness: 160,
       mass: 0.85,
       overshootClamping: true,
     });
-  }, [visible, hidden]);
+  }, [visible, chapterRoute, hidden]);
 
   const phoneStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: hidden.value * hidePhone }],
@@ -59,6 +64,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
   const tabletStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: hidden.value * -hideTablet }],
   }));
+
+  if (chapterRoute) return null;
 
   const items = state.routes.map((route, index) => {
     if (route.name === 'bible-scroll') return null;
@@ -73,8 +80,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
         type: 'tabPress',
         target: route.key,
         canPreventDefault: true,
-      });
-      if (!focused && !event.defaultPrevented) {
+      }) as { defaultPrevented?: boolean } | undefined;
+      if (!focused && !event?.defaultPrevented) {
         navigation.navigate(route.name);
       }
     };

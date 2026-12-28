@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
@@ -70,6 +70,17 @@ export function useHabits() {
   const [customHabits, setCustomHabits] = useState<CustomHabit[]>([]);
   const [weeklySummary, setWeeklySummary] = useState<WeeklySummaryStat[] | null>(null);
   const [loading, setLoading] = useState(true);
+  // A query still in flight when the provider tears down its database (hot reload /
+  // Fast Refresh closes the old connection) rejects with a "closed database" error.
+  // That's not a real startup failure on the new connection, so ignore results once
+  // this hook instance is gone instead of logging a false "Failed to load habits".
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // This is the home tab's data source, so an unhandled rejection here (a real
   // possibility — SQLite errors are not theoretical) would leave `loading` stuck
@@ -126,9 +137,9 @@ export function useHabits() {
       const dueSummary = await getWeeklySummaryIfDue(db, summaryTypes);
       if (dueSummary) setWeeklySummary(dueSummary);
     } catch (error) {
-      console.error('Failed to load habits', error);
+      if (mountedRef.current) console.error('Failed to load habits', error);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, [db, date]);
 

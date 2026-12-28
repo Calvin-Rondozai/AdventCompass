@@ -10,10 +10,9 @@ type TableBlock = { type: 'table'; header: string[]; rows: string[][] };
 type TextBlock = { type: 'text'; text: string };
 type Block = TableBlock | TextBlock;
 
-// Neither the offline (llama.rn) nor online (Groq) model is told to use markdown, but
-// both fall into it anyway for comparisons and emphasis — this used to render as literal
-// asterisks and pipe characters. Only **bold** and GFM-style tables are worth handling;
-// small/offline models don't reliably close italics or nested markup.
+// The model is told to use markdown for comparisons and emphasis — this used to render
+// as literal asterisks and pipe characters. Only **bold** and GFM-style tables are worth
+// handling; the model isn't relied on to close italics or nested markup consistently.
 function isTableRow(line: string): boolean {
   const trimmed = line.trim();
   return trimmed.includes('|') && trimmed.length > 0;
