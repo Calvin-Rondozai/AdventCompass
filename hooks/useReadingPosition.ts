@@ -33,6 +33,11 @@ export function useReadingPosition() {
       }
       cacheLoaded = true;
       setLoaded(true);
+    }).catch(() => {
+      if (!cancelled) {
+        cacheLoaded = true;
+        setLoaded(true);
+      }
     });
     return () => {
       cancelled = true;

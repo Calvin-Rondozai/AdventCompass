@@ -25,7 +25,7 @@ function readUint32LE(bytes: Uint8Array, offset: number): number {
 // standard RIFF chunk layout (rather than assuming "fmt " and "data" sit at fixed offsets)
 // since some encoders insert extra chunks (e.g. "LIST") before "data".
 export function parseWav(bytes: Uint8Array): WavInfo {
-  if (chunkId(bytes, 0) !== 'RIFF' || chunkId(bytes, 8) !== 'WAVE') {
+  if (bytes.length < 12 || chunkId(bytes, 0) !== 'RIFF' || chunkId(bytes, 8) !== 'WAVE') {
     throw new Error('Not a valid WAV file');
   }
   let offset = 12;
@@ -41,13 +41,16 @@ export function parseWav(bytes: Uint8Array): WavInfo {
     const size = readUint32LE(bytes, offset + 4);
     const body = offset + 8;
     if (id === 'fmt ') {
+      if (body + 16 > bytes.length) throw new Error('WAV fmt chunk is truncated');
       numChannels = readUint16LE(bytes, body + 2);
       sampleRate = readUint32LE(bytes, body + 4);
       byteRate = readUint32LE(bytes, body + 8);
       bitsPerSample = readUint16LE(bytes, body + 14);
     } else if (id === 'data') {
       dataOffset = body;
-      dataLength = size;
+      // Clamp to the bytes actually present so a corrupt size can't make
+      // concatWavFiles allocate a huge (or short) buffer.
+      dataLength = Math.min(size, bytes.length - body);
       break; // "data" is effectively always last and can be large — stop once found
     }
     offset = body + size + (size % 2); // RIFF chunks are word-aligned (padded to an even size)

@@ -112,6 +112,9 @@ export default function BibleScrollScreen() {
   const visibleId = useRef<string | null>(null);
   const visibleSince = useRef(0);
   const shownHint = useRef(true);
+  // Pending burst-clear timers; cleared on unmount so a screen leave doesn't
+  // leave a stray setTimeout firing setState on an unmounted component.
+  const burstTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
   const goHome = useCallback(() => {
     router.navigate('/');
@@ -175,18 +178,24 @@ export default function BibleScrollScreen() {
     if (!translationLoaded) return;
     let cancelled = false;
     (async () => {
-      const [likes, saves, introSeen] = await Promise.all([
-        getLikedScrollIds(db),
-        getSavedScrollIds(db),
-        getKv(db, INTRO_SEEN_KEY),
-      ]);
-      if (cancelled) return;
-      setLiked(likes);
-      setSaved(saves);
-      await appendBatch();
-      if (!cancelled) {
-        setReady(true);
-        if (introSeen !== '1') setShowIntro(true);
+      try {
+        const [likes, saves, introSeen] = await Promise.all([
+          getLikedScrollIds(db),
+          getSavedScrollIds(db),
+          getKv(db, INTRO_SEEN_KEY),
+        ]);
+        if (cancelled) return;
+        setLiked(likes);
+        setSaved(saves);
+        await appendBatch();
+        if (!cancelled) {
+          setReady(true);
+          if (introSeen !== '1') setShowIntro(true);
+        }
+      } catch (error) {
+        console.error('Failed to load Bible Scroll', error);
+      } finally {
+        if (!cancelled) setReady(true);
       }
     })();
     return () => {
@@ -203,33 +212,52 @@ export default function BibleScrollScreen() {
     visibleSince.current = Date.now();
   }).current;
 
+  const burstClearTimer = (cardId: string) => {
+    setBurstId(cardId);
+    const t = setTimeout(() => setBurstId((id) => (id === cardId ? null : id)), 700);
+    burstTimersRef.current.add(t);
+  };
+
+  useEffect(() => {
+    const timers = burstTimersRef.current;
+    return () => {
+      for (const t of timers) clearTimeout(t);
+    };
+  }, []);
+
   const likeCard = async (card: ScrollCard, forceOn = false) => {
     if (forceOn && liked.has(card.id)) {
-      setBurstId(card.id);
-      setTimeout(() => setBurstId((id) => (id === card.id ? null : id)), 700);
+      burstClearTimer(card.id);
       return;
     }
-    const on = await toggleScrollLike(db, card);
-    setLiked((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(card.id);
-      else next.delete(card.id);
-      return next;
-    });
-    if (on) {
-      setBurstId(card.id);
-      setTimeout(() => setBurstId((id) => (id === card.id ? null : id)), 700);
+    try {
+      const on = await toggleScrollLike(db, card);
+      setLiked((prev) => {
+        const next = new Set(prev);
+        if (on) next.add(card.id);
+        else next.delete(card.id);
+        return next;
+      });
+      if (on) {
+        burstClearTimer(card.id);
+      }
+    } catch (error) {
+      console.error('Failed to toggle scroll like', error);
     }
   };
 
   const saveCard = async (card: ScrollCard) => {
-    const on = await toggleScrollSave(db, card);
-    setSaved((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(card.id);
-      else next.delete(card.id);
-      return next;
-    });
+    try {
+      const on = await toggleScrollSave(db, card);
+      setSaved((prev) => {
+        const next = new Set(prev);
+        if (on) next.add(card.id);
+        else next.delete(card.id);
+        return next;
+      });
+    } catch (error) {
+      console.error('Failed to toggle scroll save', error);
+    }
   };
 
   const shareCard = async (card: ScrollCard) => {
@@ -240,9 +268,13 @@ export default function BibleScrollScreen() {
   };
 
   const openSaved = async () => {
-    const list = await getSavedScrollCards(db);
-    setSavedList(list);
-    setShowSaved(true);
+    try {
+      const list = await getSavedScrollCards(db);
+      setSavedList(list);
+      setShowSaved(true);
+    } catch (error) {
+      console.error('Failed to load saved cards', error);
+    }
   };
 
   const onCardPress = (card: ScrollCard) => {

@@ -1,0 +1,13 @@
+{
+  "name": "adventcompass-desktop",
+  "version": "1.2.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "build": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^25.0.0"
+  }
+}

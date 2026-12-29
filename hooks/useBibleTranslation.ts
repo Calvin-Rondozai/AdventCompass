@@ -35,6 +35,8 @@ export function useBibleTranslation() {
         if (value) setKv(db, KEY, DEFAULT_TRANSLATION).catch(() => {});
       }
       setLoaded(true);
+    }).catch(() => {
+      if (!cancelled) setLoaded(true);
     });
     return () => {
       cancelled = true;

@@ -13,6 +13,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { getChapterVerses, Verse } from '@/database/bible';
 import { recordBookOpen } from '@/database/usage';
 import { getAdjacentChapter } from '@/database/bibleBooks';
+import { safeDecodeParam } from '@/utils/routeParams';
 import { getBookmarksForChapter, toggleBookmark } from '@/database/bookmarks';
 import { getHighlightsForChapter, toggleHighlightColor, HIGHLIGHT_COLORS, HIGHLIGHT_HEX, HIGHLIGHT_SWATCH, HighlightColor } from '@/database/highlights';
 import { formatVerseRefMulti, getNotesForVerse, getVersesWithNotes } from '@/database/notes';
@@ -46,7 +47,7 @@ export default function ChapterReaderScreen() {
     chapter: string;
     verse?: string;
   }>();
-  const book = decodeURIComponent(rawBook ?? '');
+  const book = safeDecodeParam(rawBook);
   const chapter = Number(rawChapter);
   const targetVerse = rawVerse ? Number(rawVerse) : null;
 
@@ -56,6 +57,8 @@ export default function ChapterReaderScreen() {
 
   const [verses, setVerses] = useState<Verse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [bookmarked, setBookmarked] = useState<Set<number>>(new Set());
   const [highlights, setHighlights] = useState<Map<number, HighlightColor>>(new Map());
   const [versesWithNotes, setVersesWithNotes] = useState<Set<number>>(new Set());
@@ -226,6 +229,7 @@ export default function ChapterReaderScreen() {
 
     (async () => {
       setLoading(true);
+      setLoadError(false);
       try {
         const [rows, bookmarkSet, highlightMap, noteVerses] = await Promise.all([
           getChapterVerses(db, translation, book, chapter),
@@ -241,7 +245,11 @@ export default function ChapterReaderScreen() {
         setCommentaryVerses(getCommentaryVersesForChapter(book, chapter));
         setPosition({ book, chapter });
       } catch (error) {
-        if (!cancelled) console.error('Failed to load chapter', error);
+        if (!cancelled) {
+          console.error('Failed to load chapter', error);
+          setVerses([]);
+          setLoadError(true);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -257,7 +265,7 @@ export default function ChapterReaderScreen() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, translation, book, chapter, setPosition]);
+  }, [db, translation, book, chapter, setPosition, reloadToken]);
 
   // Scroll to and briefly flash-highlight a verse when this screen was reached via a
   // deep link that names one (a cross-reference, a devotional verse, a search result).
@@ -286,10 +294,14 @@ export default function ChapterReaderScreen() {
       setCompareVerses(new Map());
       return;
     }
-    getChapterVerses(db, compareTranslation, book, chapter).then((rows) => {
-      if (cancelled) return;
-      setCompareVerses(new Map(rows.map((r) => [r.verse, r.text])));
-    });
+    getChapterVerses(db, compareTranslation, book, chapter)
+      .then((rows) => {
+        if (cancelled) return;
+        setCompareVerses(new Map(rows.map((r) => [r.verse, r.text])));
+      })
+      .catch((error) => {
+        if (!cancelled) console.error('Failed to load comparison chapter', error);
+      });
     return () => {
       cancelled = true;
     };
@@ -381,7 +393,7 @@ export default function ChapterReaderScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      getVersesWithNotes(db, book, chapter).then(setVersesWithNotes);
+      getVersesWithNotes(db, book, chapter).then(setVersesWithNotes).catch(() => {});
       recordBookOpen(db, book, chapter).catch(() => {});
     }, [db, book, chapter])
   );
@@ -534,6 +546,31 @@ export default function ChapterReaderScreen() {
           <AdaptiveContent>
           {loading ? (
             <PageLoader />
+          ) : loadError ? (
+            <View style={{ alignItems: 'center', paddingVertical: theme.spacing.xl, gap: theme.spacing.md }}>
+              <Body style={{ color: theme.colors.textMuted, textAlign: 'center' }}>
+                This chapter couldn't be loaded.
+              </Body>
+              <PressableScale onPress={() => setReloadToken((n) => n + 1)} scaleTo={0.97}>
+                <View
+                  style={{
+                    backgroundColor: theme.colors.primary,
+                    borderRadius: 12,
+                    paddingHorizontal: 20,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <Body
+                    style={{
+                      color: theme.colors.onPrimary,
+                      fontFamily: theme.fontFamily.sansSemiBold,
+                    }}
+                  >
+                    Try again
+                  </Body>
+                </View>
+              </PressableScale>
+            </View>
           ) : compareTranslation ? (
             verses.map((v) => (
               <View key={v.id} style={{ flexDirection: 'row', marginBottom: theme.spacing.md, gap: theme.spacing.sm }}>

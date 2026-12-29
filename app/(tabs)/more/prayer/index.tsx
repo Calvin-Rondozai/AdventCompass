@@ -23,7 +23,9 @@ export default function PrayerListScreen() {
   const [prayers, setPrayers] = useState<Prayer[]>([]);
 
   const refresh = useCallback(() => {
-    getPrayers(db, filter === 'all' ? undefined : filter).then(setPrayers);
+    getPrayers(db, filter === 'all' ? undefined : filter)
+      .then(setPrayers)
+      .catch(() => {});
   }, [db, filter]);
 
   useFocusEffect(
@@ -34,7 +36,11 @@ export default function PrayerListScreen() {
 
   const handleToggleStatus = useCallback(
     async (id: number) => {
-      await togglePrayerStatus(db, id);
+      try {
+        await togglePrayerStatus(db, id);
+      } catch (error) {
+        console.error('Failed to toggle prayer status', error);
+      }
       refresh();
     },
     [db, refresh]

@@ -58,7 +58,9 @@ export default function NotesListScreen() {
   const [menuNote, setMenuNote] = useState<Note | null>(null);
 
   const refresh = useCallback(() => {
-    getNotes(db, { search, archived: showArchived }).then(setNotes);
+    getNotes(db, { search, archived: showArchived })
+      .then(setNotes)
+      .catch(() => {});
   }, [db, search, showArchived]);
 
   useFocusEffect(
@@ -104,16 +106,28 @@ export default function NotesListScreen() {
   }, [pinned, unpinned]);
 
   const handlePin = async (note: Note) => {
-    await toggleNotePinned(db, note.id);
-    refresh();
+    try {
+      await toggleNotePinned(db, note.id);
+      refresh();
+    } catch (error) {
+      console.error('Failed to pin note', error);
+    }
   };
   const handleDelete = async (note: Note) => {
-    await deleteNote(db, note.id);
-    refresh();
+    try {
+      await deleteNote(db, note.id);
+      refresh();
+    } catch (error) {
+      console.error('Failed to delete note', error);
+    }
   };
   const handleArchive = async (note: Note) => {
-    await toggleNoteArchived(db, note.id);
-    refresh();
+    try {
+      await toggleNoteArchived(db, note.id);
+      refresh();
+    } catch (error) {
+      console.error('Failed to toggle note archive', error);
+    }
   };
 
   const renderCard = (item: Note) => {

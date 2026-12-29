@@ -1,5 +1,4 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { getKv, setKv } from '@/database/kv';
 import {
   hasQuarter,
   quarterVariantId,
@@ -21,7 +20,6 @@ import { beginPriorityDownload, endPriorityDownload } from '@/services/assetDown
 // Exported for services/sabbathPdfSync.ts — the info.yml files under this root are
 // public and shared by every division, even the ones whose actual PDFs live elsewhere.
 export const REPO_ROOT = 'https://raw.githubusercontent.com/Adventech/sabbath-school-lessons/stage/src';
-const LAST_SYNC_KEY = 'sabbath_school_last_sync';
 const WEEKS_PER_QUARTER = 13;
 const DAYS_PER_WEEK = 7;
 
@@ -106,10 +104,6 @@ export async function fetchTextDetailed(
   return { kind: 'error' };
 }
 
-export async function fetchText(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<string | null> {
-  const result = await fetchTextDetailed(url, timeoutMs);
-  return result.kind === 'ok' ? result.text : null;
-}
 
 // Sabbath School quarters run on calendar quarters (2026-01 = Jan-Mar 2026), though the
 // actual start date is the last Saturday of the prior month.
@@ -361,7 +355,6 @@ export function syncSabbathSchool(db: SQLiteDatabase, options: { force?: boolean
       }
 
       if (syncedAny) {
-        await setKv(db, LAST_SYNC_KEY, new Date().toISOString());
         return { synced: true, retry: needsRetry };
       }
       return { synced: false, reason: 'No new quarter available or offline', retry: needsRetry };
@@ -435,6 +428,4 @@ export function syncSpecificQuarter(
   return syncTask;
 }
 
-export async function getLastSyncTime(db: SQLiteDatabase): Promise<string | null> {
-  return getKv(db, LAST_SYNC_KEY);
-}
+

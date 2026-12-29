@@ -44,6 +44,7 @@ export default function BibleSearchScreen() {
     let cancelled = false;
     if (query.trim().length < 2) {
       setResults([]);
+      setSearching(false);
       return;
     }
     setSearching(true);
@@ -53,6 +54,8 @@ export default function BibleSearchScreen() {
           setResults(rows);
           setSearching(false);
         }
+      }).catch(() => {
+        if (!cancelled) setSearching(false);
       });
     }, 250);
     return () => {

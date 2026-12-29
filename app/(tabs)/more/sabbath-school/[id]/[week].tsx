@@ -77,7 +77,9 @@ export default function SabbathLessonReaderScreen() {
   const [pending, setPending] = useState<{ block: number; start: number; end: number } | null>(null);
   const [dayMenuOpen, setDayMenuOpen] = useState(false);
   const listRef = useRef<FlatList<SabbathDay>>(null);
-  const answerTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+  // Timers are keyed by (day, block) so switching days doesn't cancel another
+  // day's pending debounce, and the map can be cleared when the day changes.
+  const answerTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const isSelecting = pending != null;
 
   const [readAloudOpen, setReadAloudOpen] = useState(false);
@@ -104,7 +106,7 @@ export default function SabbathLessonReaderScreen() {
   }, [readAloud.stop]);
 
   useEffect(() => {
-    if (id) getQuarterData(db, id).then(setQuarter);
+    if (id) getQuarterData(db, id).then(setQuarter).catch(() => {});
   }, [db, id]);
 
   const lesson = quarter?.lessons.find((l) => l.week === weekNumber);
@@ -151,6 +153,10 @@ export default function SabbathLessonReaderScreen() {
     readAloud.stop();
     setReadAloudOpen(false);
     activeBlockLayouts.current = new Map();
+    // Pending answer debounces from a previous day are stale once the day
+    // changes (or the screen unmounts).
+    for (const t of answerTimers.current.values()) clearTimeout(t);
+    answerTimers.current.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quarter?.id, weekNumber, activeDay]);
 
@@ -173,19 +179,20 @@ export default function SabbathLessonReaderScreen() {
     const day = lesson?.days[activeDay]?.day;
     if (day == null) return;
     setPending(null);
-    getSabbathAnswers(db, quarter.id, weekNumber, day).then(setAnswers);
-    getSabbathHighlights(db, quarter.id, weekNumber, day).then(setHighlights);
+    getSabbathAnswers(db, quarter.id, weekNumber, day).then(setAnswers).catch(() => {});
+    getSabbathHighlights(db, quarter.id, weekNumber, day).then(setHighlights).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, quarter?.id, weekNumber, activeDay]);
 
   const handleAnswerChange = (dayNumber: number, blockIndex: number, text: string) => {
     setAnswers((prev) => new Map(prev).set(blockIndex, text));
     if (!quarter) return;
-    clearTimeout(answerTimers.current.get(blockIndex));
+    const timerKey = `${dayNumber}:${blockIndex}`;
+    clearTimeout(answerTimers.current.get(timerKey));
     const timer = setTimeout(() => {
-      saveSabbathAnswer(db, quarter.id, weekNumber, dayNumber, blockIndex, text);
+      saveSabbathAnswer(db, quarter.id, weekNumber, dayNumber, blockIndex, text).catch(() => {});
     }, 500);
-    answerTimers.current.set(blockIndex, timer);
+    answerTimers.current.set(timerKey, timer);
   };
 
   const clearSelection = useCallback(() => {

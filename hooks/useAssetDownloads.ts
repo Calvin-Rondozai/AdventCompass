@@ -44,7 +44,10 @@ export function useAssetDownloads() {
         setInstalledEgw(egw);
         setHydrated(true);
       }
-    );
+    ).catch(() => {
+      // A DB failure shouldn't leave the hook permanently unhydrated.
+      if (!cancelled) setHydrated(true);
+    });
     return () => {
       cancelled = true;
     };

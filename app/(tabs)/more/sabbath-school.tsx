@@ -109,8 +109,8 @@ export default function SabbathSchoolScreen() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   const refresh = useCallback(() => {
-    getDownloadedQuarters(db).then(setQuarters);
-    getDownloadedPdfLessons(db).then(setPdfLessons);
+    getDownloadedQuarters(db).then(setQuarters).catch(() => {});
+    getDownloadedPdfLessons(db).then(setPdfLessons).catch(() => {});
   }, [db]);
 
   // The text-lesson download itself is a module-level singleton (see sabbathSchoolSync.ts)
@@ -125,7 +125,7 @@ export default function SabbathSchoolScreen() {
       if (!active) setDownloadingTextSuffix(null);
     });
     const active = getActiveSabbathSyncTask();
-    if (active) active.then(() => refresh());
+    if (active) active.then(() => refresh()).catch(() => {});
     return unsubscribe;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -141,7 +141,7 @@ export default function SabbathSchoolScreen() {
       setPdfSyncingDivision(active ? getSyncingPdfDivision() : null);
     });
     const active = getActivePdfSyncTask();
-    if (active) active.then(() => refresh());
+    if (active) active.then(() => refresh()).catch(() => {});
     return unsubscribe;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -197,10 +197,17 @@ export default function SabbathSchoolScreen() {
   const handleCheckForUpdates = async () => {
     if (textSyncing) return;
     setTextSyncing(true);
-    const result = await syncSabbathSchool(db, { force: false });
-    refresh();
-    if (!result.synced) {
-      showAlert('Up to date', 'No new quarter to download right now. Check your connection or try again later.');
+    try {
+      const result = await syncSabbathSchool(db, { force: false });
+      refresh();
+      if (!result.synced) {
+        showAlert('Up to date', 'No new quarter to download right now. Check your connection or try again later.');
+      }
+    } catch (error) {
+      console.error('Failed to check Sabbath School updates', error);
+      showAlert('Sync failed', 'Could not check for updates right now. Please try again later.');
+    } finally {
+      setTextSyncing(false);
     }
   };
 
@@ -209,19 +216,35 @@ export default function SabbathSchoolScreen() {
       if (textSyncing) return;
       setDownloadingTextSuffix(division.suffix);
       setTextSyncing(true);
-      const result = await syncSpecificQuarter(db, LIBRARY_LANG, division.suffix);
-      refresh();
-      if (!result.synced) {
-        showAlert('Not available', `"${division.label}" isn't available yet. Check your connection or try again later.`);
+      try {
+        const result = await syncSpecificQuarter(db, LIBRARY_LANG, division.suffix);
+        refresh();
+        if (!result.synced) {
+          showAlert('Not available', `"${division.label}" isn't available yet. Check your connection or try again later.`);
+        }
+      } catch (error) {
+        console.error('Failed to download Sabbath School quarter', error);
+        showAlert('Download failed', `Could not download "${division.label}" right now. Please try again later.`);
+      } finally {
+        setDownloadingTextSuffix(null);
+        setTextSyncing(false);
       }
     } else {
       if (pdfSyncing) return;
       setPdfSyncingDivision(division.suffix);
       setPdfSyncing(true);
-      const result = await syncPdfDivision(db, division.suffix);
-      refresh();
-      if (!result.synced) {
-        showAlert('Not available', `"${division.label}" isn't available yet. Check your connection or try again later.`);
+      try {
+        const result = await syncPdfDivision(db, division.suffix);
+        refresh();
+        if (!result.synced) {
+          showAlert('Not available', `"${division.label}" isn't available yet. Check your connection or try again later.`);
+        }
+      } catch (error) {
+        console.error('Failed to download Sabbath School PDFs', error);
+        showAlert('Download failed', `Could not download "${division.label}" right now. Please try again later.`);
+      } finally {
+        setPdfSyncingDivision(null);
+        setPdfSyncing(false);
       }
     }
   };
@@ -233,8 +256,12 @@ export default function SabbathSchoolScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          await deleteQuarter(db, id);
-          refresh();
+          try {
+            await deleteQuarter(db, id);
+            refresh();
+          } catch (error) {
+            console.error('Failed to delete quarter', error);
+          }
         },
       },
     ]);
@@ -247,8 +274,12 @@ export default function SabbathSchoolScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          await deletePdfLessonAndFiles(db, lesson.id, lesson.division, lesson.code);
-          refresh();
+          try {
+            await deletePdfLessonAndFiles(db, lesson.id, lesson.division, lesson.code);
+            refresh();
+          } catch (error) {
+            console.error('Failed to delete PDF lesson', error);
+          }
         },
       },
     ]);

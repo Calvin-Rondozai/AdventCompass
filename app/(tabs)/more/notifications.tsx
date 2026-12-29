@@ -71,7 +71,7 @@ export default function NotificationsScreen() {
   }, [navigation, theme, goBack]);
 
   const refresh = useCallback(() => {
-    getReminders(db).then(setReminders);
+    getReminders(db).then(setReminders).catch(() => {});
   }, [db]);
 
   useFocusEffect(
@@ -81,28 +81,34 @@ export default function NotificationsScreen() {
   );
 
   const handleToggle = async (type: ReminderType, nextEnabled: boolean, time: string) => {
-    if (nextEnabled) {
-      if (!notificationsAvailable) {
-        showAlert(
-          'Development build required',
-          'Reminders need a development build. Expo Go no longer supports scheduled notifications on Android as of SDK 53. This will work once the app is installed as a standalone/dev build.'
-        );
-        return;
+    try {
+      if (nextEnabled) {
+        if (!notificationsAvailable) {
+          showAlert(
+            'Development build required',
+            'Reminders need a development build. Expo Go no longer supports scheduled notifications on Android as of SDK 53. This will work once the app is installed as a standalone/dev build.'
+          );
+          return;
+        }
+        const granted = await ensureNotificationSetup(db);
+        if (!granted) {
+          showAlert(
+            'Notifications disabled',
+            'Enable notifications for this app in your device settings to use reminders.'
+          );
+          return;
+        }
+        await scheduleReminderNotification(db, type, time);
+      } else {
+        await cancelReminderNotification(db, type);
       }
-      const granted = await ensureNotificationSetup(db);
-      if (!granted) {
-        showAlert(
-          'Notifications disabled',
-          'Enable notifications for this app in your device settings to use reminders.'
-        );
-        return;
-      }
-      await scheduleReminderNotification(db, type, time);
-    } else {
-      await cancelReminderNotification(db, type);
+      await setReminder(db, type, time, nextEnabled);
+      refresh();
+    } catch (error) {
+      console.error('Failed to toggle reminder', error);
+      showAlert('Could not update reminder', 'Please try again.');
+      refresh();
     }
-    await setReminder(db, type, time, nextEnabled);
-    refresh();
   };
 
   const openEditor = (reminder: Reminder) => {
@@ -121,15 +127,29 @@ export default function NotificationsScreen() {
     if (!editing) return;
     const def = REMINDER_DEFS.find((d) => d.type === editing)!;
     const reminder = reminders.find((r) => r.type === editing)!;
-    const newTime =
-      def.kind !== 'interval' ? `${String(draftHour).padStart(2, '0')}:${String(draftMinute).padStart(2, '0')}` : draftInterval;
-
-    if (reminder.enabled) {
-      await scheduleReminderNotification(db, editing, newTime);
+    let newTime: string;
+    if (def.kind !== 'interval') {
+      newTime = `${String(draftHour).padStart(2, '0')}:${String(draftMinute).padStart(2, '0')}`;
+    } else {
+      const parsed = Number(draftInterval.trim());
+      if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 1 || parsed > 1440) {
+        showAlert('Invalid interval', 'Enter a whole number of minutes between 1 and 1440.');
+        return;
+      }
+      newTime = String(parsed);
     }
-    await setReminder(db, editing, newTime, reminder.enabled);
-    setEditing(null);
-    refresh();
+
+    try {
+      if (reminder.enabled) {
+        await scheduleReminderNotification(db, editing, newTime);
+      }
+      await setReminder(db, editing, newTime, reminder.enabled);
+      setEditing(null);
+      refresh();
+    } catch (error) {
+      console.error('Failed to save reminder time', error);
+      showAlert('Could not save', 'Please try again.');
+    }
   };
 
   const editingDef = editing ? REMINDER_DEFS.find((d) => d.type === editing) : null;

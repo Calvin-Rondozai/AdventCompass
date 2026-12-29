@@ -8,12 +8,13 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { getCommentaryChapters } from '@/database/sdaCommentary';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Label } from '@/components/ui/Typography';
+import { safeDecodeParam } from '@/utils/routeParams';
 
 export default function CommentaryChapterListScreen() {
   const theme = useTheme();
   const navigation = useNavigation();
   const { book: rawBook } = useLocalSearchParams<{ book: string }>();
-  const book = decodeURIComponent(rawBook ?? '');
+  const book = safeDecodeParam(rawBook);
   const chapters = useMemo(() => getCommentaryChapters(book), [book]);
 
   useLayoutEffect(() => {

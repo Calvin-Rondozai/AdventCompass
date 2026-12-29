@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { CREATE_TABLES_SQL, SCHEMA_VERSION } from './schema';
+import { Platform } from 'react-native';
+import { CREATE_TABLES_SQL, CREATE_CONTENT_SEARCH_SQL, SCHEMA_VERSION } from './schema';
 import { ensureBundledBibles, loadFullBible } from './loadFullBible';
+import { configureConnection, ENABLE_WAL_SQL } from './connectionConfig';
 
 export const DATABASE_NAME = 'maranatha_one.db';
 
@@ -78,7 +80,10 @@ async function ensureSabbathHighlightsWordColumns(db: SQLiteDatabase): Promise<v
 // still be retried on the next onInit call rather than being cached forever.
 let migrationPromise: Promise<void> | null = null;
 
-export function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
+export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
+  // Apply per-connection pragmas on every call — migrationPromise may already be resolved
+  // from a different connection in this runtime, so this can't live inside runMigration.
+  await configureConnection(db);
   if (!migrationPromise) {
     migrationPromise = runMigration(db).catch((err) => {
       migrationPromise = null;
@@ -89,6 +94,11 @@ export function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
 }
 
 async function runMigration(db: SQLiteDatabase) {
+  // WAL is persisted in the DB file, but setting it here guarantees fresh installs get it.
+  if (Platform.OS !== 'web') {
+    await db.execAsync(ENABLE_WAL_SQL);
+  }
+
   // Check the actual table shape rather than trusting user_version — during development,
   // hot reloads can re-run this against evolving code and leave user_version stamped ahead
   // of what the persisted tables actually look like. Checking the real column (and row
@@ -123,6 +133,11 @@ async function runMigration(db: SQLiteDatabase) {
 
   await ensureSabbathHighlightsWordColumns(db);
   await db.execAsync(CREATE_TABLES_SQL);
+  // FTS5 is unavailable in some SQLite builds (e.g. expo-sqlite's web worker), so
+  // the content_search virtual table is only created on platforms that support it.
+  if (Platform.OS !== 'web') {
+    await db.execAsync(CREATE_CONTENT_SEARCH_SQL);
+  }
   await ensureNotesReminderColumns(db);
 
   if (needsBibleRebuild) {

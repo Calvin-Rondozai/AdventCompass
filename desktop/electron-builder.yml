@@ -1,0 +1,9 @@
+{
+  "appId": "adventcompass.desktop",
+  "productName": "AdventCompass",
+  "files": ["main.cjs", "public/**/*"],
+  "asar": false,
+  "win": {
+    "target": "portable"
+  }
+}

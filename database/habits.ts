@@ -15,7 +15,12 @@ export const mlToCups = (ml: number) => Math.round(ml / ML_PER_CUP);
 export type HabitRow = { id: number; habit_type: HabitType; completed: number; value: number; date: string };
 
 export function todayKey(date: Date = new Date()): string {
-  return date.toISOString().slice(0, 10);
+  // Local calendar day, not UTC: the rest of the habit code builds its week/streak
+  // cursors from local midnight, so the key must match.
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 export async function getHabitsForDate(db: SQLiteDatabase, date: string): Promise<HabitRow[]> {

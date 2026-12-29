@@ -21,8 +21,12 @@ export default function ReadingPlansScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      getCustomPlans(db).then(setCustomPlans);
-      getActiveReadingPlanId(db).then(setActiveId);
+      getCustomPlans(db)
+        .then(setCustomPlans)
+        .catch(() => {});
+      getActiveReadingPlanId(db)
+        .then(setActiveId)
+        .catch(() => {});
     }, [db])
   );
 

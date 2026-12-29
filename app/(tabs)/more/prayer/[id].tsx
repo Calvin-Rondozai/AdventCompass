@@ -23,12 +23,14 @@ export default function PrayerEditorScreen() {
 
   useEffect(() => {
     if (isNew) return;
-    getPrayer(db, Number(params.id)).then((prayer) => {
-      if (!prayer) return;
-      setExisting(prayer);
-      setTitle(prayer.title);
-      setContent(prayer.content);
-    });
+    getPrayer(db, Number(params.id))
+      .then((prayer) => {
+        if (!prayer) return;
+        setExisting(prayer);
+        setTitle(prayer.title);
+        setContent(prayer.content);
+      })
+      .catch(() => {});
   }, [db, isNew, params.id]);
 
   // Mirrors latestRef so handleSave doesn't need title/content in its own deps —
@@ -49,6 +51,10 @@ export default function PrayerEditorScreen() {
       await createPrayer(db, { title: title.trim() || 'Untitled', content });
     } else if (existing) {
       await updatePrayer(db, existing.id, { title: title.trim() || 'Untitled', content });
+    } else {
+      // The existing prayer never loaded (bad id / DB error) — stay on the
+      // screen rather than silently discarding the typed text.
+      return;
     }
     router.back();
   }, [db, isNew, existing]);

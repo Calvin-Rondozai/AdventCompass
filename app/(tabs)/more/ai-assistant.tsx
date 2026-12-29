@@ -250,6 +250,9 @@ export default function AIAssistantScreen() {
         setMessages([{ ...greetingMessage(name), at: Date.now() }]);
       }
       setHistoryLoaded(true);
+    }).catch(() => {
+      // A failed history load shouldn't leave the screen blank forever.
+      setHistoryLoaded(true);
     });
   }, [db]);
 

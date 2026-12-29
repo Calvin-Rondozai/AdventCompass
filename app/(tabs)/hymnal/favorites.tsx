@@ -20,14 +20,18 @@ export default function HymnFavoritesScreen() {
   const [favorites, setFavorites] = useState<HymnFavorite[]>([]);
   useFocusEffect(
     useCallback(() => {
-      getFavoriteHymns(db).then(setFavorites);
+      getFavoriteHymns(db)
+        .then(setFavorites)
+        .catch(() => {});
     }, [db])
   );
 
   const handleRemove = (fav: HymnFavorite) => {
-    toggleHymnFavorite(db, fav.language, fav.number).then(() => {
-      setFavorites((prev) => prev.filter((f) => f.number !== fav.number));
-    });
+    toggleHymnFavorite(db, fav.language, fav.number)
+      .then(() => {
+        setFavorites((prev) => prev.filter((f) => f.number !== fav.number));
+      })
+      .catch(() => {});
   };
 
   return (

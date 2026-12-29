@@ -4,6 +4,7 @@ import { useLocalSearchParams, useNavigation } from 'expo-router';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { ReferencePicker } from '@/components/bible/ReferencePicker';
+import { safeDecodeParam } from '@/utils/routeParams';
 
 // Deep-linked from the chapter reading header, the book list, and search's "go to
 // book" — always lands on CHAPTER (the most common entry point), pre-selecting the book
@@ -22,7 +23,7 @@ export default function ReferencePickerScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
       <ReferencePicker
-        initialBook={decodeURIComponent(rawBook ?? '')}
+        initialBook={safeDecodeParam(rawBook)}
         initialChapter={rawChapter ? Number(rawChapter) : undefined}
       />
     </SafeAreaView>

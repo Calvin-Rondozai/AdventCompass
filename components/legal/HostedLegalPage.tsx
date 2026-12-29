@@ -41,10 +41,10 @@ export function HostedLegalPage({
             ))}
           </View>
         ))}
-        <PressableScale onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`)} scaleTo={0.98}>
+        <PressableScale onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() => {})} scaleTo={0.98}>
           <Body style={{ color: theme.colors.primary, textDecorationLine: 'underline' }}>{CONTACT_EMAIL}</Body>
         </PressableScale>
-        <PressableScale onPress={() => Linking.openURL(url)} scaleTo={0.98}>
+        <PressableScale onPress={() => Linking.openURL(url).catch(() => {})} scaleTo={0.98}>
           <Body style={{ color: theme.colors.primary, marginTop: theme.spacing.md, textDecorationLine: 'underline' }}>
             Open full page in browser
           </Body>

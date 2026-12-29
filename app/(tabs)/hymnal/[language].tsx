@@ -20,8 +20,8 @@ export default function HymnalListScreen() {
   const theme = useTheme();
   const navigation = useNavigation();
   const db = useSQLiteContext();
-  const { language } = useLocalSearchParams<{ language: HymnalLanguage }>();
-  const lang = language ?? 'english';
+  const { language } = useLocalSearchParams<{ language?: string }>();
+  const lang = (HYMNALS.find((h) => h.code === language)?.code) ?? 'english';
   const info = HYMNALS.find((h) => h.code === lang);
   const hymns = getHymns(lang);
 
@@ -37,7 +37,7 @@ export default function HymnalListScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      getFavoriteHymnNumbers(db).then(setFavorites);
+      getFavoriteHymnNumbers(db).then(setFavorites).catch(() => {});
     }, [db])
   );
 
@@ -45,14 +45,16 @@ export default function HymnalListScreen() {
   // from here remembers THIS language as the one it was marked in — see
   // database/hymnFavorites.ts and the dedicated cross-language Favorites screen.
   const handleToggleFavorite = (number: number) => {
-    toggleHymnFavorite(db, lang, number).then((isFavorite) => {
-      setFavorites((prev) => {
-        const next = new Set(prev);
-        if (isFavorite) next.add(number);
-        else next.delete(number);
-        return next;
-      });
-    });
+    toggleHymnFavorite(db, lang, number)
+      .then((isFavorite) => {
+        setFavorites((prev) => {
+          const next = new Set(prev);
+          if (isFavorite) next.add(number);
+          else next.delete(number);
+          return next;
+        });
+      })
+      .catch(() => {});
   };
 
   const filtered = useMemo(() => {

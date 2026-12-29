@@ -87,11 +87,6 @@ export function getCommentaryChapter(book: string, chapter: number): CommentaryC
   return vol?.books.find((b) => b.name === book)?.chapters.find((c) => c.number === chapter);
 }
 
-export function hasCommentaryForVerse(book: string, chapter: number, verse: number): boolean {
-  const ch = getCommentaryChapter(book, chapter);
-  return !!ch?.entries.some((e) => verse >= e.verseStart && verse <= e.verseEnd);
-}
-
 // Computes which verses in a chapter have commentary in one pass, so callers can do a
 // cheap Set lookup per verse during render instead of re-scanning entries (and
 // re-triggering the volume's lazy JSON load) on every single verse.

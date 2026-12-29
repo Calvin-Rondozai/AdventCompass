@@ -1,8 +1,9 @@
 import { AppRegistry } from 'react-native';
-import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { DATABASE_NAME, migrateDbIfNeeded } from '@/database/migrate';
+import { migrateDbIfNeeded } from '@/database/migrate';
+import { getHeadlessDb } from '@/database/headlessDb';
 import {
   enqueueAllMissingAssets,
   hasActiveAssetDownloads,
@@ -68,7 +69,7 @@ async function executeBackgroundDownloadPass(): Promise<void> {
   // Mark pending before starting so a killed process or native timeout chains another pass.
   writeBackgroundState(true);
   try {
-    const db = openDatabaseSync(DATABASE_NAME);
+    const db = getHeadlessDb();
     await migrateDbIfNeeded(db);
     await enqueueAllMissingAssets(db, { background: true });
 
@@ -101,8 +102,8 @@ async function executeBackgroundDownloadPass(): Promise<void> {
 }
 
 // Registers the headless entry point invoked by the native Android worker. Runs outside
-// the React tree (same pattern as the home-screen widget task handler), so it opens the
-// database directly and stays strictly module-level.
+// the React tree (same pattern as the home-screen widget task handler), so it uses the
+// shared headless database connection (see database/headlessDb.ts).
 export function runBackgroundDownloadTask(): Promise<void> {
   if (!inFlightTask) {
     inFlightTask = executeBackgroundDownloadPass().finally(() => {

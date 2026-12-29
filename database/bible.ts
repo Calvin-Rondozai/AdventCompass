@@ -5,8 +5,10 @@ import { isPreparationDayNow, isSabbathNow } from '@/utils/greeting';
 export type Verse = { id: number; translation: string; book: string; chapter: number; verse: number; text: string };
 
 function dayOfYear(date: Date): number {
-  const start = Date.UTC(date.getUTCFullYear(), 0, 0);
-  const diff = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - start;
+  // Local calendar day, matching the local-day themed-verse selection above so the
+  // daily verse doesn't flip in the middle of a local day.
+  const start = Date.UTC(date.getFullYear(), 0, 0);
+  const diff = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - start;
   return Math.floor(diff / 86_400_000);
 }
 
@@ -157,8 +159,23 @@ export async function getChapterVerses(
     const oldestKey = CHAPTER_CACHE.keys().next().value;
     if (oldestKey !== undefined) CHAPTER_CACHE.delete(oldestKey);
   }
-  CHAPTER_CACHE.set(key, rows);
+  // Don't cache empty results: a chapter that reads as empty before a translation's
+  // download lands must not stay empty after the data is inserted.
+  if (rows.length > 0) CHAPTER_CACHE.set(key, rows);
   return rows;
+}
+
+// Called after a translation is (re)written so previously cached (empty) chapter
+// results for that translation are dropped.
+export function invalidateChapterCache(translation?: string): void {
+  if (!translation) {
+    CHAPTER_CACHE.clear();
+    return;
+  }
+  const prefix = `${translation}|`;
+  for (const key of CHAPTER_CACHE.keys()) {
+    if (key.startsWith(prefix)) CHAPTER_CACHE.delete(key);
+  }
 }
 
 // Lightweight COUNT(*) rather than reusing getChapterVerses — the VERSE-picker grid only

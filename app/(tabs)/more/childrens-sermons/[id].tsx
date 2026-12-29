@@ -42,7 +42,7 @@ export default function ChildrensSermonScreen() {
   useEffect(() => {
     if (!contentKey) return;
     setPending(null);
-    getWordHighlights(db, 'sermon', contentKey).then(setHighlights);
+    getWordHighlights(db, 'sermon', contentKey).then(setHighlights).catch(() => {});
   }, [db, contentKey]);
 
   const handleSelectionEnd = useCallback((block: number, start: number, end: number) => {

@@ -13,6 +13,7 @@ import { HighlightColor } from '@/database/highlights';
 import { addWordHighlight, getWordHighlights, removeWordHighlight, WordHighlight } from '@/database/wordHighlights';
 import { Volume2 } from '@/components/ui/Icon';
 import { IosHeaderBack } from '@/components/navigation/IosHeaderBack';
+import { safeDecodeParam } from '@/utils/routeParams';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ReadAloudBar } from '@/components/reader/ReadAloudBar';
@@ -30,7 +31,7 @@ export default function CommentaryEntriesScreen() {
     chapter: string;
     fromVerse?: string;
   }>();
-  const book = decodeURIComponent(rawBook ?? '');
+  const book = safeDecodeParam(rawBook);
   const chapterNumber = Number(rawChapter);
   const chapter = useMemo(() => getCommentaryChapter(book, chapterNumber), [book, chapterNumber]);
   const [popupRef, setPopupRef] = useState<VerseRef>(null);
@@ -41,7 +42,7 @@ export default function CommentaryEntriesScreen() {
 
   useEffect(() => {
     setPending(null);
-    getWordHighlights(db, 'commentary', contentKey).then(setHighlights);
+    getWordHighlights(db, 'commentary', contentKey).then(setHighlights).catch(() => {});
   }, [db, contentKey]);
 
   const handleSelectionEnd = useCallback((block: number, start: number, end: number) => {

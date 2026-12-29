@@ -1,12 +1,1 @@
-You are a subagent spawned by another session.
-In the repo at C:\Users\CALVIN\Documents/Dev_Mode/AdventCompass, find the existing "select" and "highlight" interaction mechanisms that are used in the Bible Commentary screens (app/(tabs)/more/commentary/** and components related to commentary) and in the Sabbath School screens (app/(tabs)/more/sabbath-school/** and components/sabbath/**). 
-
-Specifically:
-1. What UI component(s) implement text selection (e.g. long-press drag selection, Pressable components, gesture handlers, custom selection overlay)?
-2. What is the highlight mechanism (e.g. a highlight database/table, HighlightableText component, toggle functions like toggleHighlightColor, Highlighter component)?
-3. Report the file paths and key exported function/component names, plus short code excerpts of the core selection + highlight logic (state, handlers, store functions).
-
-Then also report:
-4. How EGW book chapter screens (app/(tabs)/more/egw/[code]/[number].tsx and components used there) render chapter text, and whether they already import/use the highlight/select components.
-
-Be thorough: read the relevant files fully (commentary/[book]/[chapter].tsx, components/bible/HighlightableText.tsx, database/highlights.ts, database/egwHighlights.ts, app/(tabs)/more/egw/[code]/[number].tsx, components/sabbath/*). Return file paths with line numbers and code excerpts for the selection/highlight entry points.
+The app sourts of loose memry when you stay on the app for sometime. The bible will start not to open and all the downloaded resourses will not open you'd have to close the app clear it from recents and reopen iagain for them to load. At some point it took me back to the onbording page and it was stuck like that no way to skip it. Investigate this issue and fix it like a pro and make sure it never haappens again. scan through the codebase and see whats wrong

@@ -56,7 +56,7 @@ export default function BookmarksScreen() {
           }
         }
         setSaved([...byKey.values()].sort((a, b) => (a.date < b.date ? 1 : -1)));
-      });
+      }).catch(() => {});
       return () => {
         cancelled = true;
       };

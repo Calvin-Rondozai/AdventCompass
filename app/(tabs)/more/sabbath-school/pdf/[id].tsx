@@ -23,10 +23,12 @@ export default function SabbathPdfLessonScreen() {
 
   useEffect(() => {
     if (!id) return;
-    getPdfLesson(db, id).then((result) => {
-      setLesson(result);
-      setLoading(false);
-    });
+    getPdfLesson(db, id)
+      .then((result) => {
+        setLesson(result);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
   }, [db, id]);
 
   useLayoutEffect(() => {

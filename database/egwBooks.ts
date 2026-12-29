@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { withSerializedTransaction } from './transaction';
 
 export type EgwChapter = { number: number; title: string; content: string };
 export type EgwBook = { code: string; title: string; author: string; chapters: EgwChapter[] };
@@ -97,7 +98,7 @@ export async function insertEgwBook(db: SQLiteDatabase, book: EgwBook): Promise<
   const meta = EGW_BOOK_LIST.find((b) => b.code === book.code);
   const title = meta?.title ?? book.title;
   const chapters = normalizeEgwChapters(book.chapters);
-  await db.withTransactionAsync(async () => {
+  await withSerializedTransaction(db, async () => {
     await db.runAsync('DELETE FROM egw_chapters WHERE book_code = ?', book.code);
     for (let i = 0; i < chapters.length; i += INSERT_BATCH_SIZE) {
       const chunk = chapters.slice(i, i + INSERT_BATCH_SIZE);
@@ -127,11 +128,3 @@ export async function getEgwBook(db: SQLiteDatabase, code: string): Promise<EgwB
   };
 }
 
-export async function getEgwChapter(db: SQLiteDatabase, code: string, number: number): Promise<EgwChapter | undefined> {
-  const row = await db.getFirstAsync<{ chapter_title: string; content: string }>(
-    'SELECT chapter_title, content FROM egw_chapters WHERE book_code = ? AND chapter_number = ?',
-    code,
-    number
-  );
-  return row ? { number, title: row.chapter_title, content: row.content } : undefined;
-}

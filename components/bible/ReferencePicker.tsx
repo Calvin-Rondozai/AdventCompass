@@ -53,9 +53,11 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
   useEffect(() => {
     let cancelled = false;
     if (activeTab !== 'verse' || selectedChapter == null || !selectedBook) return;
-    getChapterVerseCount(db, translation, selectedBook, selectedChapter).then((count) => {
-      if (!cancelled) setVerseCount(count);
-    });
+    getChapterVerseCount(db, translation, selectedBook, selectedChapter)
+      .then((count) => {
+        if (!cancelled) setVerseCount(count);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };

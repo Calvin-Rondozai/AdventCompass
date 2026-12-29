@@ -21,6 +21,9 @@ const GROQ_API_KEYS = [
   process.env.EXPO_PUBLIC_GROQ_API_KEY_4,
 ].filter((k): k is string => !!k && k.trim().length > 0);
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+// RN's XHR aborts the request (firing ontimeout) if no data arrives for this long,
+// so a half-open connection can't leave the answer promise unsettled forever.
+const REQUEST_TIMEOUT_MS = 120000;
 // Groq retired llama-3.3-70b-versatile (confirmed via /v1/models — no longer in this key's
 // accessible list as of 2026-09-04). Replaced with Groq's current large general-purpose model.
 // It's a reasoning model, so `reasoning_effort: 'low'` below is required — without it, the
@@ -128,6 +131,7 @@ function sendGroqRequest(
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', GROQ_API_URL);
+    xhr.timeout = REQUEST_TIMEOUT_MS;
     xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.setRequestHeader('Authorization', `Bearer ${apiKey}`);
 
@@ -138,12 +142,7 @@ function sendGroqRequest(
     // any trailing partial line is carried forward to be completed by the next chunk.
     let lineBuffer = '';
 
-    xhr.onprogress = () => {
-      const newText = xhr.responseText.slice(processedLength);
-      processedLength = xhr.responseText.length;
-      lineBuffer += newText;
-      const lines = lineBuffer.split('\n');
-      lineBuffer = lines.pop() ?? '';
+    const processSseLines = (lines: string[]) => {
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed.startsWith('data:')) continue;
@@ -163,6 +162,15 @@ function sendGroqRequest(
       }
     };
 
+    xhr.onprogress = () => {
+      const newText = xhr.responseText.slice(processedLength);
+      processedLength = xhr.responseText.length;
+      lineBuffer += newText;
+      const lines = lineBuffer.split('\n');
+      lineBuffer = lines.pop() ?? '';
+      processSseLines(lines);
+    };
+
     xhr.onload = () => {
       if (xhr.status < 200 || xhr.status >= 300) {
         // A 401/429 arrives as one immediate JSON error body, before any `data:` SSE
@@ -171,6 +179,12 @@ function sendGroqRequest(
         // started streaming to the user.
         reject(new GroqHttpError(xhr.status, `Groq API error ${xhr.status}: ${xhr.responseText.slice(0, 300)}`));
         return;
+      }
+      // A stream that ends without a trailing "\n" leaves the last line in
+      // lineBuffer — process it so its tokens aren't lost.
+      if (lineBuffer) {
+        processSseLines([lineBuffer]);
+        lineBuffer = '';
       }
       const trimmed = accumulated.trim();
       if (!trimmed) {

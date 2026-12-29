@@ -71,6 +71,8 @@ export default function ReportScreen() {
         getUsageRecords(db),
       ]).then(([reading, prayer, water, appTime, scrollTime, topBooks, records]) => {
         if (!cancelled) setData({ reading, prayer, water, appTime, scrollTime, topBooks, records });
+      }).catch(() => {
+        // A failed query shouldn't leave the screen silently empty.
       });
       return () => {
         cancelled = true;

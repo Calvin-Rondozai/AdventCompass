@@ -32,7 +32,7 @@ export default function BeliefDetailScreen() {
 
   useEffect(() => {
     setPending(null);
-    getWordHighlights(db, 'beliefs', contentKey).then(setHighlights);
+    getWordHighlights(db, 'beliefs', contentKey).then(setHighlights).catch(() => {});
   }, [db, contentKey]);
 
   const handleSelectionEnd = useCallback((block: number, start: number, end: number) => {

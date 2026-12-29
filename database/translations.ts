@@ -26,8 +26,6 @@ export const BUNDLED_TRANSLATIONS: TranslationInfo[] = [
   },
 ];
 
-export const BUNDLED_TRANSLATION = BUNDLED_TRANSLATIONS[0];
-
 export const BIBLE_TRANSLATIONS: TranslationInfo[] = [
   ...BUNDLED_TRANSLATIONS,
   ...REMOTE_BIBLES.map((b) => ({

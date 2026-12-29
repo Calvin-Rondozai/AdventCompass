@@ -40,9 +40,9 @@ export function useDailyVerse() {
           return next;
         });
       };
-      load().then(apply);
+      load().then(apply).catch(() => {});
       const id = setInterval(() => {
-        load().then(apply);
+        load().then(apply).catch(() => {});
       }, 60_000);
       return () => {
         cancelled = true;

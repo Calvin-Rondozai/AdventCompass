@@ -37,7 +37,7 @@ function loadHymns(language: HymnalLanguage): Hymn[] {
         break;
     }
   }
-  return HYMN_DATA[language]!;
+  return HYMN_DATA[language] ?? [];
 }
 
 export function getHymns(language: HymnalLanguage): Hymn[] {

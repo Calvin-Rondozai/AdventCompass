@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getKv, setKv } from './kv';
+import { withSerializedTransaction } from './transaction';
 import { EGW_BOOK_LIST, getEgwBook } from './egwBooks';
 import { COMMENTARY_VOLUMES, getCommentaryVolume, clearCommentaryCache } from './sdaCommentary';
 import { HYMNALS, getHymns, clearHymnCache } from './hymnal';
@@ -68,7 +69,15 @@ type Row = [text: string, source: string, ref: string, title: string];
 async function flush(db: SQLiteDatabase, rows: Row[]): Promise<void> {
   if (!rows.length) return;
   const placeholders = rows.map(() => '(?,?,?,?)').join(',');
-  await db.runAsync(`INSERT INTO content_search (text, source, ref, title) VALUES ${placeholders}`, rows.flat());
+  const params = rows.flat();
+  // Each batch commits on its own (queued through the shared transaction serializer) —
+  // long-running index work must not hold a single write transaction open across the
+  // whole rebuild, where any concurrent write can slip inside it and any failure rolls
+  // everything back. A failed/interrupted rebuild simply leaves the KV flag unset, so
+  // the next attempt clears and rebuilds the index from scratch.
+  await withSerializedTransaction(db, async () => {
+    await db.runAsync(`INSERT INTO content_search (text, source, ref, title) VALUES ${placeholders}`, params);
+  });
 }
 
 async function insertBatched(db: SQLiteDatabase, rows: Row[], buffer: Row[]): Promise<void> {
@@ -107,10 +116,9 @@ function chunkText(text: string): string[] {
 // as soon as the model's ready, and askAssistant() also calls it defensively before every
 // question in case that background build hasn't happened yet (or is still running). If a
 // question comes in while the first build is mid-flight, both calls saw the "not built
-// yet" KV flag and would each try to open their own db.withTransactionAsync — SQLite
-// can't nest transactions, and the second one fails with "cannot start a transaction
-// within a transaction". Caching the in-flight promise means a concurrent call just
-// awaits the same build instead of starting a second one.
+// yet" KV flag and would each try to start their own transaction/write the same rows.
+// Caching the in-flight promise means a concurrent call just awaits the same build
+// instead of starting a second one.
 let indexingPromise: Promise<void> | null = null;
 
 export function ensureSearchIndexBuilt(db: SQLiteDatabase, onProgress?: (label: string) => void): Promise<void> {
@@ -126,78 +134,77 @@ async function buildSearchIndex(db: SQLiteDatabase, onProgress?: (label: string)
 
   const buffer: Row[] = [];
 
-  await db.withTransactionAsync(async () => {
+  await withSerializedTransaction(db, async () => {
     await db.runAsync('DELETE FROM content_search');
+  });
 
-    onProgress?.('Bible');
-    const verses = await db.getAllAsync<{ book: string; chapter: number; verse: number; text: string }>(
-      "SELECT book, chapter, verse, text FROM bible WHERE translation = 'SNA'"
-    );
-    await insertBatched(
-      db,
-      verses.map((v): Row => [v.text, 'bible', `${v.book}|${v.chapter}|${v.verse}`, `${v.book} ${v.chapter}:${v.verse}`]),
-      buffer
-    );
+  onProgress?.('Bible');
+  const verses = await db.getAllAsync<{ book: string; chapter: number; verse: number; text: string }>(
+    "SELECT book, chapter, verse, text FROM bible WHERE translation = 'SNA'"
+  );
+  await insertBatched(
+    db,
+    verses.map((v): Row => [v.text, 'bible', `${v.book}|${v.chapter}|${v.verse}`, `${v.book} ${v.chapter}:${v.verse}`]),
+    buffer
+  );
 
-    for (let i = 0; i < EGW_BOOK_LIST.length; i++) {
-      const { code, title } = EGW_BOOK_LIST[i];
-      onProgress?.(`${title} (${i + 1}/${EGW_BOOK_LIST.length})`);
-      const book = await getEgwBook(db, code);
-      if (!book) continue;
+  for (let i = 0; i < EGW_BOOK_LIST.length; i++) {
+    const { code, title } = EGW_BOOK_LIST[i];
+    onProgress?.(`${title} (${i + 1}/${EGW_BOOK_LIST.length})`);
+    const book = await getEgwBook(db, code);
+    if (!book) continue;
+    for (const chapter of book.chapters) {
+      const rows: Row[] = chunkText(chapter.content).map((chunk, idx) => [
+        chunk,
+        'egw',
+        `${code}|${chapter.number}|${idx}`,
+        `${title}: ${chapter.title}`,
+      ]);
+      await insertBatched(db, rows, buffer);
+    }
+  }
+
+  for (const { code, title } of COMMENTARY_VOLUMES) {
+    onProgress?.(title);
+    const volume = getCommentaryVolume(code);
+    if (!volume) continue;
+    for (const book of volume.books) {
       for (const chapter of book.chapters) {
-        const rows: Row[] = chunkText(chapter.content).map((chunk, idx) => [
-          chunk,
-          'egw',
-          `${code}|${chapter.number}|${idx}`,
-          `${title}: ${chapter.title}`,
+        const rows: Row[] = chapter.entries.map((entry): Row => [
+          entry.content,
+          'commentary',
+          `${book.name}|${chapter.number}|${entry.verseStart}-${entry.verseEnd}`,
+          `${book.name} ${chapter.number}:${entry.verseStart}${entry.verseEnd !== entry.verseStart ? `-${entry.verseEnd}` : ''} commentary`,
         ]);
         await insertBatched(db, rows, buffer);
       }
     }
+  }
+  clearCommentaryCache();
 
-    for (const { code, title } of COMMENTARY_VOLUMES) {
-      onProgress?.(title);
-      const volume = getCommentaryVolume(code);
-      if (!volume) continue;
-      for (const book of volume.books) {
-        for (const chapter of book.chapters) {
-          const rows: Row[] = chapter.entries.map((entry): Row => [
-            entry.content,
-            'commentary',
-            `${book.name}|${chapter.number}|${entry.verseStart}-${entry.verseEnd}`,
-            `${book.name} ${chapter.number}:${entry.verseStart}${entry.verseEnd !== entry.verseStart ? `-${entry.verseEnd}` : ''} commentary`,
-          ]);
-          await insertBatched(db, rows, buffer);
-        }
-      }
-    }
-    clearCommentaryCache();
+  for (const { code, label, source } of HYMNALS) {
+    onProgress?.(`${label} hymnal`);
+    const hymns = getHymns(code);
+    const rows: Row[] = hymns.map((h): Row => [h.lyrics, 'hymnal', `${code}|${h.number}`, `${h.title} (${source} #${h.number})`]);
+    await insertBatched(db, rows, buffer);
+  }
+  clearHymnCache();
 
-    for (const { code, label, source } of HYMNALS) {
-      onProgress?.(`${label} hymnal`);
-      const hymns = getHymns(code);
-      const rows: Row[] = hymns.map((h): Row => [h.lyrics, 'hymnal', `${code}|${h.number}`, `${h.title} (${source} #${h.number})`]);
-      await insertBatched(db, rows, buffer);
-    }
-    clearHymnCache();
+  onProgress?.('Devotionals');
+  await insertBatched(
+    db,
+    DEVOTIONALS.map((d): Row => [`${d.body} ${d.reflection}`, 'devotional', d.reference, d.title]),
+    buffer
+  );
 
-    onProgress?.('Devotionals');
-    await insertBatched(
-      db,
-      DEVOTIONALS.map((d): Row => [`${d.body} ${d.reflection}`, 'devotional', d.reference, d.title]),
-      buffer
-    );
+  onProgress?.('Fundamental Beliefs');
+  await insertBatched(
+    db,
+    getFundamentalBeliefs().map((b): Row => [b.content, 'belief', String(b.number), `Fundamental Belief #${b.number}: ${b.title}`]),
+    buffer
+  );
 
-    onProgress?.('Fundamental Beliefs');
-    await insertBatched(
-      db,
-      getFundamentalBeliefs().map((b): Row => [b.content, 'belief', String(b.number), `Fundamental Belief #${b.number}: ${b.title}`]),
-      buffer
-    );
-
-    await flush(db, buffer);
-  });
-
+  await flush(db, buffer);
   await setKv(db, INDEX_BUILT_KEY, '1');
 }
 

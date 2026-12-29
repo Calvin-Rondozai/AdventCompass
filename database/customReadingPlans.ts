@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getKv, setKv } from './kv';
+import { getActiveReadingPlanId, setActiveReadingPlanId } from './activeReadingPlan';
 import { getReadingPlan, type ReadingPlan } from './readingPlans';
 
 const KEY = 'custom_reading_plans';
@@ -30,6 +31,10 @@ export async function deleteCustomPlan(db: SQLiteDatabase, id: string): Promise<
     db,
     plans.filter((p) => p.id !== id)
   );
+  const activeId = await getActiveReadingPlanId(db);
+  if (activeId === id) {
+    await setActiveReadingPlanId(db, null);
+  }
 }
 
 // Looks up a plan by id across both the built-in suggested plans and this device's

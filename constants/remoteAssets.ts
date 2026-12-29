@@ -72,8 +72,6 @@ export const REMOTE_BIBLES: RemoteBibleInfo[] = [
   },
 ];
 
-export const REMOTE_BIBLE_CODES = new Set(REMOTE_BIBLES.map((b) => b.code));
-
 // Filenames match the former bundled modules (egwSc.datjson, egwAdventHome.datjson, …).
 export const EGW_REMOTE_FILES: Record<string, string> = {
   sc: 'egw/egwSc.datjson',

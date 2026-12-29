@@ -83,14 +83,20 @@ const PDF_DOWNLOAD_ATTEMPTS = 5;
 const PDF_RETRY_DELAY_MS = 1500;
 
 async function downloadOne(url: string, destination: File): Promise<boolean> {
+  // Download to a temporary .part file and atomically move into place on success so a
+  // partial download from a killed app or dropped connection is never mistaken for a
+  // complete PDF on the next sync pass.
+  const part = new File(`${destination.uri}.part`);
   for (let attempt = 1; attempt <= PDF_DOWNLOAD_ATTEMPTS; attempt++) {
     try {
-      await File.downloadFileAsync(url, destination, { idempotent: true });
+      await File.downloadFileAsync(url, part, { idempotent: true });
+      if (destination.exists) destination.delete();
+      await part.move(destination, { overwrite: true });
       return true;
     } catch {
-      if (destination.exists) {
+      if (part.exists) {
         try {
-          destination.delete();
+          part.delete();
         } catch {
           // ignore cleanup failure
         }

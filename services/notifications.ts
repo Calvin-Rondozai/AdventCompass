@@ -46,13 +46,15 @@ async function ensureExactAlarmsEnabled(db: SQLiteDatabase): Promise<void> {
   if (Platform.OS !== 'android' || Platform.Version < 31) return;
   const alreadyPrompted = await getKv(db, EXACT_ALARM_PROMPT_KEY);
   if (alreadyPrompted === '1') return;
-  await setKv(db, EXACT_ALARM_PROMPT_KEY, '1');
   try {
     await Linking.sendIntent?.('android.settings.REQUEST_SCHEDULE_EXACT_ALARM');
   } catch {
     // Some OEM builds don't expose this settings screen — reminders still work, just
     // possibly inexact, so failing here should never block notification setup.
   }
+  // Only remember the prompt once the intent has actually been handed off, so a
+  // failure doesn't permanently suppress the (retryable) prompt.
+  await setKv(db, EXACT_ALARM_PROMPT_KEY, '1');
 }
 
 export async function ensureNotificationSetup(db: SQLiteDatabase): Promise<boolean> {
@@ -75,13 +77,36 @@ export async function ensureNotificationSetup(db: SQLiteDatabase): Promise<boole
 
 const notificationIdKey = (type: ReminderType) => `notif_id_${type}`;
 
-export async function cancelReminderNotification(db: SQLiteDatabase, type: ReminderType): Promise<void> {
+// Serialize all reminder/note notification mutations so overlapping calls
+// (launch sync + foreground resume + prayer save) can't cancel/create races
+// that leave orphaned OS notifications behind.
+let reminderQueue: Promise<void> = Promise.resolve();
+function withReminderQueue<T>(work: () => Promise<T>): Promise<T> {
+  const run = reminderQueue.catch(() => {}).then(work);
+  reminderQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+async function cancelReminderNotificationInner(db: SQLiteDatabase, type: ReminderType): Promise<void> {
   if (!Notifications) return;
   const id = await getKv(db, notificationIdKey(type));
   if (id) {
-    await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+    try {
+      await Notifications.cancelScheduledNotificationAsync(id);
+    } catch {
+      // Keep the stored id on failure — a later cancel/sync can retry, and
+      // forgetting it would orphan the OS notification.
+      return;
+    }
     await setKv(db, notificationIdKey(type), '');
   }
+}
+
+export function cancelReminderNotification(db: SQLiteDatabase, type: ReminderType): Promise<void> {
+  return withReminderQueue(() => cancelReminderNotificationInner(db, type));
 }
 
 const PRAYER_REMINDER_TYPES: ReminderType[] = ['prayer_morning', 'prayer_afternoon', 'prayer_evening', 'prayer_night'];
@@ -104,19 +129,33 @@ async function buildReminderContent(
   return { title: def.title, body: def.body };
 }
 
-export async function scheduleReminderNotification(
+function parseTimeOrDefault(time: string, fallback: string): { hour: number; minute: number } {
+  const [h, m] = time.split(':').map(Number);
+  if (Number.isInteger(h) && Number.isInteger(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+    return { hour: h, minute: m };
+  }
+  const [fh, fm] = fallback.split(':').map(Number);
+  return {
+    hour: Number.isInteger(fh) ? fh : 8,
+    minute: Number.isInteger(fm) ? fm : 0,
+  };
+}
+
+async function scheduleReminderNotificationInner(
   db: SQLiteDatabase,
   type: ReminderType,
   time: string
 ): Promise<void> {
   if (!Notifications) return;
-  await cancelReminderNotification(db, type);
+  await cancelReminderNotificationInner(db, type);
   const def = REMINDER_DEFS.find((d) => d.type === type);
   if (!def) return;
 
   let trigger: NotificationsModule.SchedulableNotificationTriggerInput;
   if (def.kind === 'interval') {
-    const minutes = Math.max(1, Number(time) || Number(def.defaultValue));
+    const raw = Number(time);
+    const fallback = Number(def.defaultValue) || 60;
+    const minutes = Number.isFinite(raw) && raw >= 1 ? Math.min(1440, Math.round(raw)) : fallback;
     trigger = {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
       seconds: minutes * 60,
@@ -124,7 +163,7 @@ export async function scheduleReminderNotification(
       channelId: ANDROID_CHANNEL_ID,
     };
   } else if (def.kind === 'weekly') {
-    const [hour, minute] = time.split(':').map(Number);
+    const { hour, minute } = parseTimeOrDefault(time, def.defaultValue);
     trigger = {
       type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
       weekday: def.weekday ?? 1,
@@ -133,7 +172,7 @@ export async function scheduleReminderNotification(
       channelId: ANDROID_CHANNEL_ID,
     };
   } else {
-    const [hour, minute] = time.split(':').map(Number);
+    const { hour, minute } = parseTimeOrDefault(time, def.defaultValue);
     trigger = {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,
       hour,
@@ -147,69 +186,92 @@ export async function scheduleReminderNotification(
   await setKv(db, notificationIdKey(type), id);
 }
 
+export function scheduleReminderNotification(
+  db: SQLiteDatabase,
+  type: ReminderType,
+  time: string
+): Promise<void> {
+  return withReminderQueue(() => scheduleReminderNotificationInner(db, type, time));
+}
+
 // Keeps the OS notification schedule in sync with the reminder settings: arms every
 // enabled reminder that isn't already scheduled (including the defaults that start on
 // before the user ever opens the reminders screen) and drops any whose switch is off.
 // Safe to call on launch and every foreground — it only touches missing/stale entries.
-export async function syncReminderNotifications(db: SQLiteDatabase): Promise<void> {
-  if (!Notifications) return;
-  const permissions = await Notifications.getPermissionsAsync();
-  if (!permissions.granted) return;
+export function syncReminderNotifications(db: SQLiteDatabase): Promise<void> {
+  return withReminderQueue(async () => {
+    if (!Notifications) return;
+    const permissions = await Notifications.getPermissionsAsync();
+    if (!permissions.granted) return;
 
-  let scheduledIds: Set<string> | null = null;
-  try {
-    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-    scheduledIds = new Set(scheduled.map((request) => request.identifier));
-  } catch {
-    scheduledIds = null;
-  }
-
-  const reminders = await getReminders(db);
-  for (const reminder of reminders) {
-    const storedId = await getKv(db, notificationIdKey(reminder.type));
-    if (!reminder.enabled) {
-      if (storedId) await cancelReminderNotification(db, reminder.type);
-      continue;
+    let scheduledIds: Set<string> | null = null;
+    try {
+      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      scheduledIds = new Set(scheduled.map((request) => request.identifier));
+    } catch {
+      scheduledIds = null;
     }
-    // If we can read the OS schedule and the stored id is still in it, leave it
-    // untouched so repeated foregrounds don't cancel and recreate every alarm.
-    if (storedId && (!scheduledIds || scheduledIds.has(storedId))) continue;
-    await scheduleReminderNotification(db, reminder.type, reminder.time);
-  }
+
+    const reminders = await getReminders(db);
+    for (const reminder of reminders) {
+      const storedId = await getKv(db, notificationIdKey(reminder.type));
+      if (!reminder.enabled) {
+        if (storedId) await cancelReminderNotificationInner(db, reminder.type);
+        continue;
+      }
+      // If we can read the OS schedule and the stored id is still in it, leave it
+      // untouched so repeated foregrounds don't cancel and recreate every alarm.
+      if (storedId && (!scheduledIds || scheduledIds.has(storedId))) continue;
+      await scheduleReminderNotificationInner(db, reminder.type, reminder.time);
+    }
+  });
 }
 
 // Prayer reminder bodies list current prayer-note titles, so they go stale as notes
 // change. Call this after any prayer-category note is created/edited/deleted/archived
 // to reschedule the (already-enabled) prayer reminders with fresh content.
-export async function refreshPrayerReminders(db: SQLiteDatabase): Promise<void> {
-  if (!Notifications) return;
-  const reminders = await getReminders(db);
-  for (const r of reminders) {
-    if (PRAYER_REMINDER_TYPES.includes(r.type) && r.enabled) {
-      await scheduleReminderNotification(db, r.type, r.time);
+export function refreshPrayerReminders(db: SQLiteDatabase): Promise<void> {
+  return withReminderQueue(async () => {
+    if (!Notifications) return;
+    const reminders = await getReminders(db);
+    for (const r of reminders) {
+      if (PRAYER_REMINDER_TYPES.includes(r.type) && r.enabled) {
+        await scheduleReminderNotificationInner(db, r.type, r.time);
+      }
     }
-  }
+  });
 }
 
 // The Sabbath School reminder's body names today's lesson title, which changes weekly —
 // call this after a successful sync so an already-enabled reminder picks up the new title
 // instead of repeating whatever lesson was current when it was first scheduled.
-export async function refreshSabbathSchoolReminder(db: SQLiteDatabase): Promise<void> {
-  if (!Notifications) return;
-  const reminders = await getReminders(db);
-  const reminder = reminders.find((r) => r.type === 'sabbath_school');
-  if (reminder?.enabled) await scheduleReminderNotification(db, 'sabbath_school', reminder.time);
+export function refreshSabbathSchoolReminder(db: SQLiteDatabase): Promise<void> {
+  return withReminderQueue(async () => {
+    if (!Notifications) return;
+    const reminders = await getReminders(db);
+    const reminder = reminders.find((r) => r.type === 'sabbath_school');
+    if (reminder?.enabled) await scheduleReminderNotificationInner(db, 'sabbath_school', reminder.time);
+  });
 }
 
 const noteNotificationIdKey = (noteId: number) => `notif_id_note_${noteId}`;
 
-export async function cancelNoteReminder(db: SQLiteDatabase, noteId: number): Promise<void> {
+async function cancelNoteReminderInner(db: SQLiteDatabase, noteId: number): Promise<void> {
   if (!Notifications) return;
   const id = await getKv(db, noteNotificationIdKey(noteId));
   if (id) {
-    await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+    try {
+      await Notifications.cancelScheduledNotificationAsync(id);
+    } catch {
+      // Keep the stored id on failure — see cancelReminderNotification.
+      return;
+    }
     await setKv(db, noteNotificationIdKey(noteId), '');
   }
+}
+
+export function cancelNoteReminder(db: SQLiteDatabase, noteId: number): Promise<void> {
+  return withReminderQueue(() => cancelNoteReminderInner(db, noteId));
 }
 
 const SPECIAL_DAYS_YEAR_KEY = 'special_days_scheduled_year';
@@ -230,19 +292,25 @@ export async function scheduleSpecialDayNotifications(db: SQLiteDatabase): Promi
 
   const existingIdsRaw = await getKv(db, SPECIAL_DAYS_NOTIF_IDS_KEY);
   if (existingIdsRaw) {
-    const ids: string[] = JSON.parse(existingIdsRaw);
-    await Promise.all(ids.map((id) => Notifications!.cancelScheduledNotificationAsync(id).catch(() => {})));
+    try {
+      const ids: string[] = JSON.parse(existingIdsRaw);
+      await Promise.all(ids.map((id) => Notifications!.cancelScheduledNotificationAsync(id).catch(() => {})));
+    } catch {
+      // Corrupt cached ids shouldn't block (re)scheduling.
+    }
   }
 
   const newIds: string[] = [];
   for (const day of SPECIAL_DAYS) {
     const date = nextOccurrence(day, now);
     if (date.getFullYear() !== now.getFullYear()) continue; // already past this year — next year's run will pick it up
+    const triggerDate = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 8, 0, 0);
+    if (triggerDate.getTime() <= now.getTime()) continue; // a 08:00 trigger that has already passed can't fire
     const id = await Notifications.scheduleNotificationAsync({
       content: { title: 'Special Day', body: day.title },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 8, 0, 0),
+        date: triggerDate,
         channelId: ANDROID_CHANNEL_ID,
       },
     });
@@ -388,23 +456,28 @@ export function refreshDailyVerseNotifications(db: SQLiteDatabase): Promise<void
   return run;
 }
 
-export async function scheduleNoteReminder(
+export function scheduleNoteReminder(
   db: SQLiteDatabase,
   noteId: number,
   title: string,
   time: string
 ): Promise<void> {
-  if (!Notifications) return;
-  await cancelNoteReminder(db, noteId);
-  const [hour, minute] = time.split(':').map(Number);
-  const id = await Notifications.scheduleNotificationAsync({
-    content: { title, body: 'Note reminder' },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DAILY,
-      hour,
-      minute,
-      channelId: ANDROID_CHANNEL_ID,
-    },
+  return withReminderQueue(async () => {
+    if (!Notifications) return;
+    await cancelNoteReminderInner(db, noteId);
+    const [hour, minute] = time.split(':').map(Number);
+    if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      throw new Error(`Invalid reminder time: ${time}`);
+    }
+    const id = await Notifications.scheduleNotificationAsync({
+      content: { title, body: 'Note reminder' },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour,
+        minute,
+        channelId: ANDROID_CHANNEL_ID,
+      },
+    });
+    await setKv(db, noteNotificationIdKey(noteId), id);
   });
-  await setKv(db, noteNotificationIdKey(noteId), id);
 }

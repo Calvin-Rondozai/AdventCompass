@@ -57,6 +57,8 @@ export default function WidgetsScreen() {
           'Your launcher does not support adding widgets from inside an app. Long-press an empty area on your home screen, tap Widgets, then choose AdventCompass.'
         );
       }
+    } catch (error) {
+      console.error('Failed to add widget', error);
     } finally {
       setBusy(null);
     }

@@ -20,10 +20,10 @@ export default function SabbathQuarterLessonsScreen() {
   const [currentWeek, setCurrentWeek] = useState<number | null>(null);
 
   useEffect(() => {
-    if (id) getQuarterData(db, id).then(setQuarter);
+    if (id) getQuarterData(db, id).then(setQuarter).catch(() => {});
     getTodaysLesson(db).then((today) => {
       if (today && today.quarterId === id) setCurrentWeek(today.week);
-    });
+    }).catch(() => {});
   }, [db, id]);
 
   useLayoutEffect(() => {

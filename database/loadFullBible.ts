@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getKv, setKv } from './kv';
+import { invalidateChapterCache } from './bible';
+import { withSerializedTransaction } from './transaction';
 import { loadJsonAsset } from './loadJsonAsset';
 import type { VerseTuple } from './parseRemoteBible';
 
@@ -23,7 +25,7 @@ export async function insertTranslationVerses(
   translation: string,
   verses: VerseTuple[]
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
+  await withSerializedTransaction(db, async () => {
     await db.runAsync('DELETE FROM bible WHERE translation = ?', translation);
     for (let i = 0; i < verses.length; i += INSERT_BATCH_SIZE) {
       const chunk = verses.slice(i, i + INSERT_BATCH_SIZE);
@@ -35,6 +37,7 @@ export async function insertTranslationVerses(
       );
     }
   });
+  invalidateChapterCache(translation);
 }
 
 async function loadBundledBible(db: SQLiteDatabase, translation: string): Promise<void> {

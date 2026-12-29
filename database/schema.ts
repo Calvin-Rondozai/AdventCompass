@@ -194,16 +194,7 @@ CREATE TABLE IF NOT EXISTS sabbath_pdf_lessons (
   downloaded_at TEXT NOT NULL
 );
 
--- Full-text index the AI Assistant searches for grounding answers (Bible, EGW books,
--- SDA Bible Commentary, hymns, devotionals). Populated lazily on first AI use (see
--- database/searchIndex.ts) rather than during every migration, since most installs
--- never touch the AI feature. title is indexed (not UNINDEXED) so a chapter/entry whose
--- title is thematically on-point can actually surface — searchContent() weights it
--- higher than body text for exactly that reason.
-CREATE VIRTUAL TABLE IF NOT EXISTS content_search USING fts5(
-  text, source UNINDEXED, ref UNINDEXED, title,
-  tokenize = 'porter unicode61'
-);
+-- The content_search FTS5 table is created separately (see CREATE_CONTENT_SEARCH_SQL).
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_habits_type_date ON habits (habit_type, date);
 CREATE INDEX IF NOT EXISTS idx_bible_lookup ON bible (translation, book, chapter, verse);
@@ -264,3 +255,16 @@ CREATE TABLE IF NOT EXISTS book_opens (
 );
 CREATE INDEX IF NOT EXISTS idx_book_opens_book ON book_opens (book);
 `;
+// Full-text index the AI Assistant searches for grounding answers (Bible, EGW books,
+// SDA Bible Commentary, hymns, devotionals). Populated lazily on first AI use (see
+// database/searchIndex.ts) rather than during every migration, since most installs
+// never touch the AI feature. title is indexed (not UNINDEXED) so a chapter/entry whose
+// title is thematically on-point can actually surface — searchContent() weights it
+// higher than body text for exactly that reason.
+//
+// Kept separate from CREATE_TABLES_SQL because FTS5 is unavailable in some SQLite builds
+// (e.g. expo-sqlite's web worker), so migrate.ts only runs it on platforms that support it.
+export const CREATE_CONTENT_SEARCH_SQL = `CREATE VIRTUAL TABLE IF NOT EXISTS content_search USING fts5(
+  text, source UNINDEXED, ref UNINDEXED, title,
+  tokenize = 'porter unicode61'
+);`;

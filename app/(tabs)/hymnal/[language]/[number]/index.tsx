@@ -8,7 +8,7 @@ import { runOnJS } from 'react-native-reanimated';
 import { Download, Heart, Library, Pause, Play, SheetMusic } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { getHymn, HymnalLanguage } from '@/database/hymnal';
+import { getHymn, HYMNALS } from '@/database/hymnal';
 import { toggleHymnFavorite, getFavoriteHymnNumbers } from '@/database/hymnFavorites';
 import { getHymnAudioUri, hasHymnAudio, isHymnAudioOffered } from '@/database/hymnAudioAssets';
 import { hasHymnSheetMusic, isHymnSheetOffered } from '@/database/hymnSheetMusicAssets';
@@ -27,9 +27,9 @@ export default function HymnDetailScreen() {
   const theme = useTheme();
   const navigation = useNavigation();
   const db = useSQLiteContext();
-  const { language, number } = useLocalSearchParams<{ language: HymnalLanguage; number: string }>();
-  const lang = language ?? 'english';
-  const num = Number(number);
+  const { language, number } = useLocalSearchParams<{ language?: string; number?: string }>();
+  const lang = (HYMNALS.find((h) => h.code === language)?.code) ?? 'english';
+  const num = Number(number ?? NaN);
   const hymn = getHymn(lang, num);
   const prevHymn = getHymn(lang, num - 1);
   const nextHymn = getHymn(lang, num + 1);
@@ -58,11 +58,13 @@ export default function HymnDetailScreen() {
   const sheetPercent = assets.progressFor(`hymn-sheet:${num}`);
 
   useEffect(() => {
-    getFavoriteHymnNumbers(db).then((favorites) => setIsFavorite(favorites.has(num)));
+    getFavoriteHymnNumbers(db)
+      .then((favorites) => setIsFavorite(favorites.has(num)))
+      .catch(() => {});
   }, [db, num]);
 
   const handleToggleFavorite = useCallback(() => {
-    toggleHymnFavorite(db, lang, num).then(setIsFavorite);
+    toggleHymnFavorite(db, lang, num).then(setIsFavorite).catch(() => {});
   }, [db, lang, num]);
 
   // Audio is shared across every language (same tune, same hymn number — see
@@ -177,7 +179,15 @@ export default function HymnDetailScreen() {
       }
     });
 
-  if (!hymn) return <PageLoader />;
+  if (!hymn) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Body>This hymn doesn't exist.</Body>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]} onTouchStart={revealDialer}>

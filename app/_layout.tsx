@@ -14,6 +14,7 @@ import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getKv } from '@/database/kv';
+import { withTimeout } from '@/utils/withTimeout';
 import { useTheme } from '@/theme/ThemeProvider';
 
 // moti re-exports a SafeAreaView from its own bundle that internally imports the
@@ -76,8 +77,16 @@ import '@/services/notifications';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// The provider opens its own connection instead of reusing expo-sqlite's path-cached one.
+// The path cache returns multiple JS wrappers over the SAME native binding, and releasing
+// any one of those wrappers closes the binding for all of them (see
+// database/headlessDb.ts). Keeping the UI connection separate from the headless one also
+// gives WAL/busy_timeout a second connection to coordinate with instead of one being torn
+// down by a stale wrapper's GC.
+const DB_OPTIONS = { useNewConnection: true };
+
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontsError] = useFonts({
     Lora_400Regular,
     Lora_400Regular_Italic,
     Lora_500Medium,
@@ -106,6 +115,18 @@ export default function RootLayout() {
   });
   const [dbReady, setDbReady] = useState(false);
   const [jsSplashDone, setJsSplashDone] = useState(false);
+  // A DB init failure or a font-load failure means the provider tree never
+  // mounts, so the JS splash would be stuck forever without this.
+  const [dbInitFailed, setDbInitFailed] = useState(false);
+
+  useEffect(() => {
+    if (dbInitFailed || fontsError) setJsSplashDone(true);
+  }, [dbInitFailed, fontsError]);
+
+  const handleDatabaseInitError = useCallback((error: Error) => {
+    console.error('Database init failed', error);
+    setDbInitFailed(true);
+  }, []);
 
   const appReady = fontsLoaded && dbReady;
   const nativeSplashHidden = useRef(false);
@@ -126,8 +147,9 @@ export default function RootLayout() {
         {fontsLoaded && (
           <SQLiteProvider
             databaseName={DATABASE_NAME}
+            options={DB_OPTIONS}
             onInit={migrateDbIfNeeded}
-            onError={(error) => console.error('Database init failed', error)}
+            onError={handleDatabaseInitError}
           >
             <ThemeProvider>
               <AudioPlayerProvider>
@@ -185,22 +207,35 @@ function RootReady({ onReady, splashDone }: { onReady: () => void; splashDone: b
   }, [theme]);
 
   useEffect(() => {
-    getKv(db, 'onboarding_complete')
-      .then((v) => {
-        setNeedsOnboarding(v !== '1');
-      })
-      .catch((error) => {
-        // needsOnboarding starting (and staying) null blocks the effect below from
-        // ever calling onReady() — that's the one thing hiding the native splash
-        // screen in the parent, so a read failure here (not just theoretical: disk
-        // I/O error, lock contention) would otherwise hang every single launch on
-        // the splash screen forever with no error visible to the user. Defaulting
-        // to "needs onboarding" is the safe failure direction — re-showing
-        // onboarding is a minor annoyance, silently skipping it for a genuinely new
-        // user would not be.
-        console.error('Failed to read onboarding_complete', error);
+    let cancelled = false;
+    (async () => {
+      let value: string | null = null;
+      let lastError: unknown = null;
+      // Retry once and bound each attempt with a timeout: a transient busy/lock should
+      // not bounce an onboarded user back to onboarding, and a stuck call must never
+      // hold the splash screen forever. Defaulting to onboarding after both attempts is
+      // the safe failure direction (onboarding can still be skipped/completed).
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          value = await withTimeout(getKv(db, 'onboarding_complete'), 4000, 'Onboarding state read timed out');
+          lastError = null;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (attempt < 1) await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+      }
+      if (cancelled) return;
+      if (lastError) {
+        console.error('Failed to read onboarding_complete', lastError);
         setNeedsOnboarding(true);
-      });
+      } else {
+        setNeedsOnboarding(value !== '1');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [db]);
 
   // expo-router's own initial-route resolution isn't reliable enough to trust here —

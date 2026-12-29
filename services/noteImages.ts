@@ -5,7 +5,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 // valid for as long as the note exists.
 function noteImagesDir(): Directory {
   const dir = new Directory(Paths.document, 'note_images');
-  if (!dir.exists) dir.create();
+  // idempotent + intermediates so two quick image picks can't both try to create it.
+  dir.create({ intermediates: true, idempotent: true });
   return dir;
 }
 
@@ -39,6 +40,11 @@ export async function pickAndSaveNoteImage(): Promise<string | null> {
 
 export function deleteNoteImage(uri: string): void {
   try {
+    // Only delete files that actually live in the app's note_images directory —
+    // stored URIs come from note blocks and shouldn't be trusted blindly.
+    const dir = noteImagesDir();
+    const prefix = dir.uri.endsWith('/') ? dir.uri : `${dir.uri}/`;
+    if (!uri.startsWith(prefix)) return;
     const file = new File(uri);
     if (file.exists) file.delete();
   } catch {

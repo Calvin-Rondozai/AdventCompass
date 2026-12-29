@@ -104,7 +104,7 @@ export default function EgwChapterReaderScreen() {
   useEffect(() => {
     if (!code) return;
     setPendingWordRange(null);
-    getWordHighlights(db, 'egw', wordContentKey).then(setWordHighlights);
+    getWordHighlights(db, 'egw', wordContentKey).then(setWordHighlights).catch(() => {});
   }, [db, code, wordContentKey]);
 
   const handleWordSelectionEnd = useCallback((block: number, start: number, end: number) => {
@@ -211,7 +211,7 @@ export default function EgwChapterReaderScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!code || !chapterNumber) return;
-      getEgwHighlightsForChapter(db, code, chapterNumber).then(setHighlights);
+      getEgwHighlightsForChapter(db, code, chapterNumber).then(setHighlights).catch(() => {});
     }, [db, code, chapterNumber])
   );
 

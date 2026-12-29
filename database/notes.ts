@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+﻿import type { SQLiteDatabase } from 'expo-sqlite';
 import type { HighlightColor } from './highlights';
 import { newLocalId } from '@/utils/localId';
 
@@ -7,15 +7,6 @@ export type NoteCategory = 'bible_study' | 'prayer' | 'devotional' | 'sermon' | 
 // Reuses the same yellow/green/blue/pink palette as verse/paragraph highlighting
 // elsewhere in the app, rather than inventing a separate note-color set.
 export const NOTE_COLORS: HighlightColor[] = ['yellow', 'green', 'blue', 'pink'];
-
-export const NOTE_CATEGORIES: { key: NoteCategory; label: string }[] = [
-  { key: 'bible_study', label: 'Bible Study' },
-  { key: 'prayer', label: 'Prayer' },
-  { key: 'devotional', label: 'Devotional' },
-  { key: 'sermon', label: 'Sermon' },
-  { key: 'reflection', label: 'Reflection' },
-  { key: 'personal', label: 'Personal' },
-];
 
 export type Note = {
   id: number;
@@ -51,7 +42,7 @@ export function stringifyChecklist(items: ChecklistItem[]): string | null {
 
 // The editor's actual content model: an ordered list of blocks, so a note can hold any
 // number of checklists and photos, each insertable wherever the cursor was and
-// repositionable by dragging — not just one of each in a fixed spot.
+// repositionable by dragging â€” not just one of each in a fixed spot.
 export type NoteBlock =
   | { id: string; type: 'text'; text: string }
   | { id: string; type: 'checklist'; items: ChecklistItem[] }
@@ -74,7 +65,7 @@ export function stringifyBlocks(blocks: NoteBlock[]): string {
 // `blocks` is the source of truth the editor reads/writes, but several other consumers
 // (full-text search, the dashboard's checklist widget, the notes list card's preview
 // text/thumbnail) only ever knew about the older flat content/checklist/image_uri
-// columns — rather than teach every one of them to understand blocks, this derives
+// columns â€” rather than teach every one of them to understand blocks, this derives
 // those columns from `blocks` on every save so they stay correct as simple projections.
 export function deriveFromBlocks(blocks: NoteBlock[]): {
   content: string;
@@ -93,7 +84,7 @@ export function deriveFromBlocks(blocks: NoteBlock[]): {
   return { content, checklist, image_uri: image?.uri ?? null };
 }
 
-// A note saved before `blocks` existed (or one where it failed to parse) — rebuilt as a
+// A note saved before `blocks` existed (or one where it failed to parse) â€” rebuilt as a
 // text block, then a checklist block, then an image block, matching the old fixed
 // layout, so opening it in the new editor doesn't lose anything.
 export function blocksFromLegacyNote(note: Note): NoteBlock[] {
@@ -104,27 +95,6 @@ export function blocksFromLegacyNote(note: Note): NoteBlock[] {
   if (note.image_uri) blocks.push({ id: newLocalId(), type: 'image', uri: note.image_uri });
   if (blocks.length === 0) blocks.push({ id: newLocalId(), type: 'text', text: '' });
   return blocks;
-}
-
-// A checklist normally renders above the note body. This marker (Unicode Private Use Area
-// codepoints, never produced by typing) can be embedded as its own paragraph inside
-// `content` to say "the checklist goes here instead". Absent from every note written
-// before repositioning existed, so old notes keep rendering the checklist above the body
-// exactly as before. Superseded by `blocks` for editing, but still understood here so
-// `blocksFromLegacyNote`'s text block doesn't show the raw marker character.
-export const CHECKLIST_MARKER = '';
-
-export function splitContentAtChecklist(content: string): { before: string; after: string } {
-  const idx = content.indexOf(CHECKLIST_MARKER);
-  if (idx === -1) return { before: '', after: content };
-  return {
-    before: content.slice(0, idx).replace(/\n+$/, ''),
-    after: content.slice(idx + CHECKLIST_MARKER.length).replace(/^\n+/, ''),
-  };
-}
-
-export function formatVerseRef(book: string, chapter: number, verse: number): string {
-  return `${book} ${chapter}:${verse}`;
 }
 
 export function formatVerseRefMulti(book: string, chapter: number, verses: number[]): string {
@@ -255,47 +225,4 @@ export async function getVersesWithNotes(db: SQLiteDatabase, book: string, chapt
     if (!Number.isNaN(verseNumber)) verses.add(verseNumber);
   }
   return verses;
-}
-
-export type PendingChecklistItem = { noteId: number; noteTitle: string; item: ChecklistItem };
-
-// Powers the dashboard's checklist preview — the first few unchecked items across every
-// non-archived note that has a checklist, most-recent note first.
-export async function getPendingChecklistItems(db: SQLiteDatabase, limit = 5): Promise<PendingChecklistItem[]> {
-  // ponytail: capped at 50 notes scanned (not just `limit` items returned) — without
-  // this the query pulled every non-archived checklist note ever created, full title
-  // and content included, just to find the first `limit` unchecked items.
-  const rows = await db.getAllAsync<Note>(
-    'SELECT * FROM notes WHERE archived = 0 AND checklist IS NOT NULL ORDER BY created_date DESC LIMIT 50'
-  );
-  const out: PendingChecklistItem[] = [];
-  for (const row of rows) {
-    for (const item of parseChecklist(row.checklist)) {
-      if (item.done) continue;
-      out.push({ noteId: row.id, noteTitle: row.title || 'Untitled', item });
-      if (out.length >= limit) return out;
-    }
-  }
-  return out;
-}
-
-// Toggles one item wherever it lives — a note can now have several checklist blocks, so
-// this has to search across all of them, not just one flat list. Updates `blocks` itself
-// (not just the derived `checklist` column) so the editor sees the same state next time
-// the note is opened, regardless of whether the toggle came from here (the dashboard
-// widget) or from inside the editor.
-export async function toggleChecklistItem(db: SQLiteDatabase, noteId: number, itemId: string): Promise<void> {
-  const note = await getNote(db, noteId);
-  if (!note) return;
-  const blocks = parseBlocks(note.blocks) ?? blocksFromLegacyNote(note);
-  const nextBlocks = blocks.map((b) =>
-    b.type === 'checklist' ? { ...b, items: b.items.map((it) => (it.id === itemId ? { ...it, done: !it.done } : it)) } : b
-  );
-  const { checklist } = deriveFromBlocks(nextBlocks);
-  await db.runAsync(
-    'UPDATE notes SET checklist = ?, blocks = ? WHERE id = ?',
-    stringifyChecklist(checklist),
-    stringifyBlocks(nextBlocks),
-    noteId
-  );
 }

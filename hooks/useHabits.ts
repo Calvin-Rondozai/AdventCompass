@@ -198,6 +198,7 @@ export function useHabits() {
     try {
       await addWater(db, date, WATER_STEP_ML, waterGoalMl);
       await refresh();
+      refreshHomeWidgets();
     } catch (error) {
       console.error('Failed to log water', error);
     }
@@ -207,6 +208,7 @@ export function useHabits() {
     try {
       await addWater(db, date, -WATER_STEP_ML, waterGoalMl);
       await refresh();
+      refreshHomeWidgets();
     } catch (error) {
       console.error('Failed to undo water', error);
     }
@@ -216,6 +218,7 @@ export function useHabits() {
     try {
       await addExercise(db, date, EXERCISE_STEP_MIN, exerciseGoalMin);
       await refresh();
+      refreshHomeWidgets();
     } catch (error) {
       console.error('Failed to log exercise', error);
     }
@@ -229,6 +232,7 @@ export function useHabits() {
       const delta = isDone ? -exerciseMin : exerciseGoalMin - exerciseMin;
       await addExercise(db, date, delta, exerciseGoalMin);
       await refresh();
+      refreshHomeWidgets();
     } catch (error) {
       console.error('Failed to toggle exercise', error);
     }

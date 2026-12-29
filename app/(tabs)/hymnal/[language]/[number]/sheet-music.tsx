@@ -5,7 +5,7 @@ import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { Download, Pause, Play } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { getHymn, HymnalLanguage } from '@/database/hymnal';
+import { getHymn, HYMNALS } from '@/database/hymnal';
 import { getHymnAudioUri, hasHymnAudio, isHymnAudioOffered } from '@/database/hymnAudioAssets';
 import { getHymnSheetMusicUris, hasHymnSheetMusic, isHymnSheetOffered } from '@/database/hymnSheetMusicAssets';
 import { useAssetDownloads } from '@/hooks/useAssetDownloads';
@@ -21,9 +21,9 @@ import { ZoomableImage } from '@/components/ui/ZoomableImage';
 export default function HymnSheetMusicScreen() {
   const theme = useTheme();
   const navigation = useNavigation();
-  const { language, number } = useLocalSearchParams<{ language: HymnalLanguage; number: string }>();
-  const lang = language ?? 'english';
-  const num = Number(number);
+  const { language, number } = useLocalSearchParams<{ language?: string; number?: string }>();
+  const lang = (HYMNALS.find((h) => h.code === language)?.code) ?? 'english';
+  const num = Number(number ?? NaN);
   const hymn = getHymn(lang, num);
   const assets = useAssetDownloads();
   const pages = getHymnSheetMusicUris(num);
@@ -94,7 +94,15 @@ export default function HymnSheetMusicScreen() {
     });
   }, [navigation, hymn, theme, handlePlay, isThisPlaying, playing, audioBusy, audioReady, audioPercent, audioOffered]);
 
-  if (!hymn) return <PageLoader />;
+  if (!hymn) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Body>This hymn doesn't exist.</Body>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>

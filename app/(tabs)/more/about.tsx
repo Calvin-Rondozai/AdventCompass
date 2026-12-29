@@ -24,7 +24,7 @@ export default function AboutScreen() {
 
   const rows = [
     { icon: User, label: 'Developer', value: DEVELOPER },
-    { icon: Mail, label: 'Contact', value: CONTACT_EMAIL, onPress: () => Linking.openURL(`mailto:${CONTACT_EMAIL}`) },
+    { icon: Mail, label: 'Contact', value: CONTACT_EMAIL, onPress: () => Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() => {}) },
     { icon: ShareIcon, label: 'Share', value: 'Share this app with others', onPress: handleShare },
   ];
 

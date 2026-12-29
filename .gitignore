@@ -48,3 +48,11 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Desktop build outputs (Electron wrapper; never commit built exe or web export copies)
+desktop/public/
+desktop/dist/
+desktop/win-unpacked/
+desktop/node_modules/
+*.exe
+*.7z

@@ -36,19 +36,26 @@ export default function NewReadingPlanScreen() {
   const totalChapters = end - start + 1;
   const numDays = Math.max(1, Math.min(Number(days) || totalChapters, totalChapters));
 
-  const canCreate = !!book && totalChapters > 0;
+  const [creating, setCreating] = useState(false);
+  const canCreate = !!book && totalChapters > 0 && !creating;
 
   const handleCreate = async () => {
-    if (!book) return;
-    const id = `custom-${Date.now()}`;
-    const title = `${book} ${start}${end > start ? `-${end}` : ''}`;
-    await addCustomPlan(db, {
-      id,
-      title,
-      description: `${numDays} day${numDays > 1 ? 's' : ''} · your own plan`,
-      days: buildRangePlan(book, start, end, numDays),
-    });
-    router.replace({ pathname: '/more/reading-plans/[planId]', params: { planId: id } });
+    if (!book || creating) return;
+    setCreating(true);
+    try {
+      const id = `custom-${Date.now()}`;
+      const title = `${book} ${start}${end > start ? `-${end}` : ''}`;
+      await addCustomPlan(db, {
+        id,
+        title,
+        description: `${numDays} day${numDays > 1 ? 's' : ''} · your own plan`,
+        days: buildRangePlan(book, start, end, numDays),
+      });
+      router.replace({ pathname: '/more/reading-plans/[planId]', params: { planId: id } });
+    } catch (error) {
+      console.error('Failed to create reading plan', error);
+      setCreating(false);
+    }
   };
 
   return (

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -7,6 +7,7 @@ import { BookMarked, BookOpen, Music, Sparkles } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { setKv } from '@/database/kv';
+import { withTimeout } from '@/utils/withTimeout';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Heading } from '@/components/ui/Typography';
 
@@ -46,10 +47,30 @@ export default function OnboardingScreen() {
   const current = PAGES[page];
   const last = page === PAGES.length - 1;
 
-  const finish = async () => {
-    await setKv(db, 'onboarding_complete', '1');
-    router.replace('/(tabs)');
-  };
+  const finishingRef = useRef(false);
+
+  // Always navigate even if persisting the flag fails or stalls — otherwise Skip/Get
+  // Started silently do nothing and the user is trapped on onboarding forever. The write
+  // is still attempted (with a bound) so a successful save sticks for the next launch.
+  const finish = useCallback(() => {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
+    const persist = setKv(db, 'onboarding_complete', '1').catch((error) => {
+      console.error('Failed to save onboarding_complete', error);
+    });
+    withTimeout(persist, 3000, 'Onboarding state save timed out')
+      .catch((error) => {
+        console.error('Onboarding state save did not complete in time', error);
+      })
+      .finally(() => {
+        try {
+          router.replace('/(tabs)');
+        } catch (error) {
+          finishingRef.current = false;
+          console.error('Failed to leave onboarding', error);
+        }
+      });
+  }, [db]);
 
   const iconWell = useMemo(
     () => ({

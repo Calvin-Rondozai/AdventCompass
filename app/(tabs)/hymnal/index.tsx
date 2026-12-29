@@ -18,7 +18,7 @@ export default function HymnalIndexRedirect() {
       if (cancelled) return;
       const lang: HymnalLanguage = value === 'shona' || value === 'ndebele' ? value : 'english';
       router.replace({ pathname: '/hymnal/[language]', params: { language: lang } });
-    });
+    }).catch(() => {});
     return () => {
       cancelled = true;
     };

@@ -61,23 +61,33 @@ export function useReadAloud() {
   const rateRef = useRef(1.0);
   // Bumped by every play/pause/resume/skip/stop/unmount — see the design note above.
   const sessionIdRef = useRef(0);
+  const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True once play() has actually run at least once this mount — guards every other
   // Speech call (stop() from the chapter-reset effect, the unmount cleanup, ...) so
   // they stay pure no-ops, never touching getSpeech(), until Read Aloud was used.
   const everPlayedRef = useRef(false);
 
+  const clearWatchdog = useCallback(() => {
+    if (watchdogRef.current != null) {
+      clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
-    getKv(db, RATE_KEY).then((r) => {
-      if (cancelled) return;
-      if (r) {
-        const n = Number(r);
-        if (!Number.isNaN(n)) {
-          setRateState(n);
-          rateRef.current = n;
+    getKv(db, RATE_KEY)
+      .then((r) => {
+        if (cancelled) return;
+        if (r) {
+          const n = Number(r);
+          if (!Number.isNaN(n)) {
+            setRateState(n);
+            rateRef.current = n;
+          }
         }
-      }
-    });
+      })
+      .catch(() => {});
     // Drop any previously saved custom voice so playback always uses the system default.
     setKv(db, VOICE_KEY, '').catch(() => {});
     return () => {
@@ -107,12 +117,12 @@ export function useReadAloud() {
     setActiveKey(chunk.key);
     setState('speaking');
 
+    clearWatchdog();
     let settled = false;
-    let watchdogId: ReturnType<typeof setTimeout> | null = null;
     const finishChunk = () => {
       if (settled) return;
       settled = true;
-      if (watchdogId != null) clearTimeout(watchdogId);
+      clearWatchdog();
       if (sessionIdRef.current !== mySessionId) return; // superseded — see design note above
       // Must not call speakFrom() synchronously from here — see design note #1
       // above on the re-entrancy bug that caused.
@@ -121,59 +131,61 @@ export function useReadAloud() {
       }, 0);
     };
 
-    // A handful of on-device TTS engines never fire onDone/onError for a rejected
-    // or stalled utterance (an empty/degenerate chunk that slipped through, or a
-    // genuine engine hiccup) — without this, that leaves state stuck on "speaking"
-    // and the highlight frozen forever, with no way out but the user manually
-    // skipping. 120ms/char is far slower than any real speech rate, so under
-    // normal conditions this fires never; it's a deadman's switch, not a timer.
-    watchdogId = setTimeout(finishChunk, Math.max(15_000, chunk.text.length * 120));
+    // Scale deadman switch by playback rate so 0.75x doesn't prematurely advance
+    // long utterances while still catching stalled engines.
+    const rateScale = Math.max(0.5, rateRef.current || 1);
+    watchdogRef.current = setTimeout(finishChunk, Math.max(15_000, (chunk.text.length * 140) / rateScale));
 
     getSpeech().speak(chunk.text, {
       rate: rateRef.current,
       onDone: finishChunk,
       onError: finishChunk,
     });
-  }, []);
+  }, [clearWatchdog]);
 
   const play = useCallback(
     (chunks: ReadAloudChunk[], fromKey?: string) => {
       const nonEmpty = chunks.filter((c) => c.text.trim().length > 0);
       if (nonEmpty.length === 0) return;
       sessionIdRef.current++;
+      clearWatchdog();
       everPlayedRef.current = true;
       getSpeech().stop();
       chunksRef.current = nonEmpty;
       const startIdx = fromKey ? Math.max(0, nonEmpty.findIndex((c) => c.key === fromKey)) : 0;
       speakFrom(startIdx);
     },
-    [speakFrom]
+    [speakFrom, clearWatchdog]
   );
 
   const pause = useCallback(() => {
     if (!everPlayedRef.current) return;
     sessionIdRef.current++;
+    clearWatchdog();
     getSpeech().stop();
     setState('paused');
-  }, []);
+  }, [clearWatchdog]);
 
   const resume = useCallback(() => {
     if (!everPlayedRef.current) return;
     sessionIdRef.current++;
+    clearWatchdog();
     speakFrom(indexRef.current);
-  }, [speakFrom]);
+  }, [speakFrom, clearWatchdog]);
 
   const stop = useCallback(() => {
     sessionIdRef.current++;
+    clearWatchdog();
     if (everPlayedRef.current) getSpeech().stop();
     setState('idle');
     setActiveKey(null);
-  }, []);
+  }, [clearWatchdog]);
 
   const skip = useCallback(
     (direction: 1 | -1) => {
       if (!everPlayedRef.current || chunksRef.current.length === 0) return;
       sessionIdRef.current++;
+      clearWatchdog();
       getSpeech().stop();
       // Clamped at 0 rather than letting a "skip back" at the very first chunk
       // fall through speakFrom's out-of-range branch, which treats any negative
@@ -182,7 +194,7 @@ export function useReadAloud() {
       // kill the session.
       speakFrom(Math.max(0, indexRef.current + direction));
     },
-    [speakFrom]
+    [speakFrom, clearWatchdog]
   );
 
   // Stop on unmount so leaving the chapter (or the app) doesn't leave the device
@@ -191,9 +203,10 @@ export function useReadAloud() {
   useEffect(
     () => () => {
       sessionIdRef.current++;
+      clearWatchdog();
       if (everPlayedRef.current) getSpeech().stop();
     },
-    []
+    [clearWatchdog]
   );
 
   // Every reader screen's own callbacks (toggleReadAloudOpen, handlePlayPause, ...)

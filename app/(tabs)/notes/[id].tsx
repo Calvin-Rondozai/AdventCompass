@@ -116,21 +116,33 @@ export default function NoteEditorScreen() {
 
   useEffect(() => {
     if (isNew) return;
-    getNote(db, Number(params.id)).then((note) => {
-      if (!note) return;
-      setExisting(note);
-      setTitle(note.title);
-      setBlocks(parseBlocks(note.blocks) ?? blocksFromLegacyNote(note));
-      setCategory(note.category);
-      setColor(note.color);
-      setReminderEnabled(!!note.reminder_enabled);
-      if (note.reminder_time) {
-        const [h, m] = note.reminder_time.split(':').map(Number);
-        setReminderHour(h);
-        setReminderMinute(m);
-      }
-      setLoaded(true);
-    });
+    let cancelled = false;
+    getNote(db, Number(params.id))
+      .then((note) => {
+        if (cancelled) return;
+        if (note) {
+          setExisting(note);
+          setTitle(note.title);
+          setBlocks(parseBlocks(note.blocks) ?? blocksFromLegacyNote(note));
+          setCategory(note.category);
+          setColor(note.color);
+          setReminderEnabled(!!note.reminder_enabled);
+          if (note.reminder_time) {
+            const [h, m] = note.reminder_time.split(':').map(Number);
+            setReminderHour(h);
+            setReminderMinute(m);
+          }
+        }
+        setLoaded(true);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error('Failed to load note', error);
+        setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [db, isNew, params.id]);
 
   // Persist to whichever row already exists (creating it on first content, the same
@@ -195,21 +207,26 @@ export default function NoteEditorScreen() {
     if (!data.title.trim() && !hasRealContent(data.blocks)) return;
     finalizedRef.current = true;
     clearTimeout(autosaveTimer.current);
-    const noteId = await persistRef.current(data);
-    const { reminderEnabled: on, reminderHour: hour, reminderMinute: minute } = reminderRef.current;
-    const reminderTime = `${pad(hour)}:${pad(minute)}`;
-    await setNoteReminder(db, noteId, on ? reminderTime : null, on);
-    if (data.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
-    if (on) {
-      if (notificationsAvailable) {
-        const granted = await ensureNotificationSetup(db);
-        if (granted) await scheduleNoteReminder(db, noteId, data.title.trim() || 'Untitled', reminderTime);
+    try {
+      const noteId = await persistRef.current(data);
+      const { reminderEnabled: on, reminderHour: hour, reminderMinute: minute } = reminderRef.current;
+      const reminderTime = `${pad(hour)}:${pad(minute)}`;
+      await setNoteReminder(db, noteId, on ? reminderTime : null, on);
+      if (data.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
+      if (on) {
+        if (notificationsAvailable) {
+          const granted = await ensureNotificationSetup(db);
+          if (granted) await scheduleNoteReminder(db, noteId, data.title.trim() || 'Untitled', reminderTime);
+        }
+      } else {
+        await cancelNoteReminder(db, noteId);
       }
-    } else {
-      await cancelNoteReminder(db, noteId);
-    }
-    if (showFeedback && Platform.OS === 'android') {
-      ToastAndroid.show('Note saved', ToastAndroid.SHORT);
+      if (showFeedback && Platform.OS === 'android') {
+        ToastAndroid.show('Note saved', ToastAndroid.SHORT);
+      }
+    } catch (error) {
+      finalizedRef.current = false;
+      console.error('Failed to save note', error);
     }
   }, [db]);
 
@@ -263,13 +280,22 @@ export default function NoteEditorScreen() {
     if (existing) {
       finalizedRef.current = true;
       allowLeaveRef.current = true;
-      await cancelNoteReminder(db, existing.id);
-      blocks.forEach((b) => {
-        if (b.type === 'image') deleteNoteImage(b.uri);
-      });
-      await deleteNote(db, existing.id);
-      if (existing.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
-      router.back();
+      try {
+        await cancelNoteReminder(db, existing.id);
+        await deleteNote(db, existing.id);
+        if (existing.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
+        // Only once the row is gone, remove the image files.
+        blocks.forEach((b) => {
+          if (b.type === 'image') deleteNoteImage(b.uri);
+        });
+        router.back();
+      } catch (error) {
+        // Don't lose the note: revert the finalized flags so the editor stays
+        // usable (and a later flush can retry).
+        finalizedRef.current = false;
+        allowLeaveRef.current = false;
+        console.error('Failed to delete note', error);
+      }
     }
   }, [db, existing, blocks]);
 
@@ -283,10 +309,16 @@ export default function NoteEditorScreen() {
     if (!existing) return;
     finalizedRef.current = true;
     allowLeaveRef.current = true;
-    await persistRef.current(latestRef.current);
-    await toggleNoteArchived(db, existing.id);
-    if (existing.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
-    router.back();
+    try {
+      await persistRef.current(latestRef.current);
+      await toggleNoteArchived(db, existing.id);
+      if (existing.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
+      router.back();
+    } catch (error) {
+      finalizedRef.current = false;
+      allowLeaveRef.current = false;
+      console.error('Failed to archive note', error);
+    }
   }, [db, existing]);
 
   // Splits whichever text block last had focus at its remembered cursor position and

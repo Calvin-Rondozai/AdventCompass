@@ -38,7 +38,21 @@ export function VersePopup({ reference, onClose }: { reference: VerseRef; onClos
       setVerses([]);
       return;
     }
-    getVerseRange(db, translation, reference.book, reference.chapter, reference.verse, reference.verseEnd).then(setVerses);
+    let cancelled = false;
+    setVerses([]);
+    getVerseRange(db, translation, reference.book, reference.chapter, reference.verse, reference.verseEnd)
+      .then((rows) => {
+        if (!cancelled) setVerses(rows);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.error('Failed to load verse range', error);
+          setVerses([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [db, translation, reference]);
 
   useEffect(() => {

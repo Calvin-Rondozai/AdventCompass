@@ -23,6 +23,19 @@ export function splitForSpeech(key: string, text: string): ReadAloudChunk[] {
       buf = candidate;
     }
   }
+  // A single sentence can still exceed the limit (no sentence boundary to cut at),
+  // so hard-split at the last space before the limit; with no space at all, cut
+  // blindly so the chunk never exceeds the TTS limit.
+  while (buf.length > MAX_CHUNK_LENGTH) {
+    const cut = buf.lastIndexOf(' ', MAX_CHUNK_LENGTH);
+    if (cut <= 0) {
+      out.push({ key, text: buf.slice(0, MAX_CHUNK_LENGTH) });
+      buf = buf.slice(MAX_CHUNK_LENGTH);
+    } else {
+      out.push({ key, text: buf.slice(0, cut) });
+      buf = buf.slice(cut).replace(/^\s+/, '');
+    }
+  }
   if (buf) out.push({ key, text: buf });
   return out;
 }

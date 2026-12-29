@@ -69,29 +69,41 @@ export default function HealthScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
+      refresh().catch(() => {});
     }, [refresh])
   );
 
   const handleDrinkWater = async () => {
-    const next = await addWater(db, date, 250, waterGoal);
-    setWaterMl(next);
-    refresh();
-    refreshHomeWidgets();
+    try {
+      const next = await addWater(db, date, 250, waterGoal);
+      setWaterMl(next);
+      refresh().catch(() => {});
+      refreshHomeWidgets();
+    } catch (error) {
+      console.error('Failed to log water', error);
+    }
   };
 
   const handleRemoveWater = async () => {
-    const next = await addWater(db, date, -250, waterGoal);
-    setWaterMl(next);
-    refresh();
-    refreshHomeWidgets();
+    try {
+      const next = await addWater(db, date, -250, waterGoal);
+      setWaterMl(next);
+      refresh().catch(() => {});
+      refreshHomeWidgets();
+    } catch (error) {
+      console.error('Failed to remove water', error);
+    }
   };
 
   const handleExercise = async () => {
-    const next = await addExercise(db, date, 10, exerciseGoal);
-    setExerciseMin(next);
-    refresh();
-    refreshHomeWidgets();
+    try {
+      const next = await addExercise(db, date, 10, exerciseGoal);
+      setExerciseMin(next);
+      refresh().catch(() => {});
+      refreshHomeWidgets();
+    } catch (error) {
+      console.error('Failed to log exercise', error);
+    }
   };
 
   const openGoalEditor = (which: 'water' | 'exercise') => {
@@ -101,11 +113,18 @@ export default function HealthScreen() {
 
   const saveGoal = async () => {
     const value = Number(goalInput);
-    if (value > 0) {
+    // Reject NaN/Infinity/fractions (e.g. "1e999" parses to Infinity) so a bad
+    // input can't corrupt the stored goal and the display math.
+    if (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0) {
+      return;
+    }
+    try {
       if (editingGoal === 'water') await setWaterGoal(db, value * ML_PER_CUP);
       else if (editingGoal === 'exercise') await setExerciseGoal(db, value);
-      await refresh();
+      await refresh().catch(() => {});
       refreshHomeWidgets();
+    } catch (error) {
+      console.error('Failed to save goal', error);
     }
     setEditingGoal(null);
   };
