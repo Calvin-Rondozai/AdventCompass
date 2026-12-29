@@ -151,3 +151,5 @@ lessons, and the rest) keeps **its own** license — see [DEV_MODE.md](DEV_MODE.
 Apache 2.0 does not re-license that material.
 
 <!-- Improved project documentation -->
+
+<!-- Documentation maintenance -->
