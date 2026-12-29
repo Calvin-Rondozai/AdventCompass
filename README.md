@@ -149,3 +149,5 @@ Copyright 2026 Calvin Rondozai. The **app source** is licensed under the
 Bundled third-party content (Bible text, EGW writings, hymnals, Sabbath School
 lessons, and the rest) keeps **its own** license — see [DEV_MODE.md](DEV_MODE.md).
 Apache 2.0 does not re-license that material.
+
+<!-- Improved project documentation -->
