@@ -7,7 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Heading, Label } from '@/components/ui/Typography';
 
-import { CONTACT_EMAIL } from '@/constants/legal';
+import { CONTACT_EMAIL, PLAY_STORE_URL, withPlayStoreLink } from '@/constants/legal';
 
 const DEVELOPER = 'Calvin Rondozai';
 
@@ -17,7 +17,8 @@ export default function AboutScreen() {
 
   const handleShare = () => {
     Share.share({
-      message: 'Check out AdventCompass — a Bible study companion app!',
+      message: withPlayStoreLink('Check out AdventCompass — a Bible study companion app!'),
+      url: PLAY_STORE_URL,
     }).catch(() => {});
   };
 

@@ -25,7 +25,7 @@ import { useBibleTranslation } from '@/hooks/useBibleTranslation';
 import { useReadAloud } from '@/hooks/useReadAloud';
 import { synthesizeChunksToFile } from '@/services/ttsFileEngine';
 import { useAudioPlayerContext } from '@/contexts/AudioPlayerProvider';
-import { PLAY_STORE_URL } from '@/constants/legal';
+import { withPlayStoreLink } from '@/constants/legal';
 import { IconTip } from '@/components/ui/IconTip';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { SheetAnchor, TranslationSheet } from '@/components/bible/TranslationSheet';
@@ -408,7 +408,7 @@ export default function ChapterReaderScreen() {
     const verseLabel =
       isContiguous && versesArr.length > 1 ? `${versesArr[0]}-${versesArr[versesArr.length - 1]}` : versesArr.join(',');
     const reference = `${getLocalizedBookName(translation, book)} ${chapter}:${verseLabel} (${translation})`;
-    const payload = `${selectedTexts.join('\n')}\n\n${reference}\n\n${PLAY_STORE_URL}`;
+    const payload = withPlayStoreLink(`${selectedTexts.join('\n')}\n\n${reference}`);
     await Clipboard.setStringAsync(payload);
     if (Platform.OS === 'android') ToastAndroid.show('Copied to clipboard', ToastAndroid.SHORT);
     clearSelection();
@@ -425,7 +425,7 @@ export default function ChapterReaderScreen() {
       isContiguous && versesArr.length > 1 ? `${versesArr[0]}-${versesArr[versesArr.length - 1]}` : versesArr.join(',');
     const reference = `${getLocalizedBookName(translation, book)} ${chapter}:${verseLabel} (${translation})`;
     await Share.share({
-      message: `${selectedTexts.join('\n')}\n\n${reference}\n\n${PLAY_STORE_URL}`,
+      message: withPlayStoreLink(`${selectedTexts.join('\n')}\n\n${reference}`),
     }).catch(() => {});
     clearSelection();
   }, [selectedVerses, verses, book, chapter, translation, clearSelection]);

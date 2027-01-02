@@ -188,35 +188,15 @@ function renderInlineChildren(
   return nodes;
 }
 
-function columnWidths(header: string[], rows: string[][], tableWidth: number): number[] {
-  const columns = Math.max(header.length, ...rows.map((r) => r.length), 1);
-  const raw = Array.from({ length: columns }, (_, ci) => {
-    const samples = [header[ci] ?? '', ...rows.map((r) => r[ci] ?? '')];
-    const longest = samples.reduce((n, s) => Math.max(n, s.length), 0);
-    return Math.min(220, Math.max(72, longest * 7.2 + 20));
-  });
-  const total = raw.reduce((a, b) => a + b, 0);
-  if (total <= tableWidth) {
-    const extra = tableWidth - total;
-    const grow = raw.map((w, i) => (i === columns - 1 ? 1 : 0.35));
-    const growSum = grow.reduce((a, b) => a + b, 0);
-    return raw.map((w, i) => w + extra * (grow[i] / growSum));
-  }
-  const scale = tableWidth / total;
-  return raw.map((w) => Math.max(72, w * scale));
-}
-
 function MarkdownTable({ header, rows }: { header: string[]; rows: string[][] }) {
   const theme = useTheme();
-  const { width: screenWidth } = useWindowDimensions();
+  const { height: screenHeight } = useWindowDimensions();
   const columns = Math.max(header.length, ...rows.map((r) => r.length), 1);
-  const available = Math.max(220, screenWidth - 72);
-  const needsScroll = columns >= 4;
-  const tableWidth = needsScroll ? Math.max(available, columns * 120) : available;
-  const widths = columnWidths(header, rows, tableWidth);
+  const bodyMaxHeight = Math.round(Math.min(280, Math.max(160, screenHeight * 0.36)));
 
   const cellWrap = (ci: number, headerCell?: boolean) => ({
-    width: widths[ci],
+    flex: 1,
+    minWidth: 0,
     paddingVertical: 8,
     paddingHorizontal: 8,
     borderRightWidth: ci < columns - 1 ? StyleSheet.hairlineWidth : 0,
@@ -225,10 +205,31 @@ function MarkdownTable({ header, rows }: { header: string[]; rows: string[][] })
     backgroundColor: headerCell ? theme.colors.primarySoft : undefined,
   });
 
-  const grid = (
+  const renderRow = (row: string[], ri: number) => (
+    <View
+      key={ri}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'stretch',
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: theme.colors.border,
+        backgroundColor: ri % 2 === 1 ? theme.colors.surfaceMuted : theme.colors.surface,
+      }}
+    >
+      {Array.from({ length: columns }).map((_, ci) => (
+        <View key={ci} style={cellWrap(ci)}>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: theme.colors.text }}>
+            {renderInlineChildren(row[ci] ?? '', `r${ri}-${ci}`, theme.fontFamily.sansBold)}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+
+  return (
     <View
       style={{
-        width: tableWidth,
+        marginVertical: theme.spacing.xs,
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: theme.colors.border,
         borderRadius: theme.radius.sm,
@@ -252,42 +253,15 @@ function MarkdownTable({ header, rows }: { header: string[]; rows: string[][] })
           </View>
         ))}
       </View>
-      {rows.map((row, ri) => (
-        <View
-          key={ri}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'stretch',
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: theme.colors.border,
-            backgroundColor: ri % 2 === 1 ? theme.colors.surfaceMuted : theme.colors.surface,
-          }}
-        >
-          {Array.from({ length: columns }).map((_, ci) => (
-            <View key={ci} style={cellWrap(ci)}>
-              <Text style={{ fontSize: 13, lineHeight: 18, color: theme.colors.text }}>
-                {renderInlineChildren(row[ci] ?? '', `r${ri}-${ci}`, theme.fontFamily.sansBold)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ))}
+      <ScrollView
+        nestedScrollEnabled
+        style={{ maxHeight: bodyMaxHeight }}
+        showsVerticalScrollIndicator
+        persistentScrollbar
+      >
+        {rows.map((row, ri) => renderRow(row, ri))}
+      </ScrollView>
     </View>
-  );
-
-  if (!needsScroll) {
-    return <View style={{ marginVertical: theme.spacing.xs }}>{grid}</View>;
-  }
-
-  return (
-    <ScrollView
-      horizontal
-      nestedScrollEnabled
-      showsHorizontalScrollIndicator
-      style={{ marginVertical: theme.spacing.xs }}
-    >
-      {grid}
-    </ScrollView>
   );
 }
 
@@ -298,12 +272,16 @@ type Props = {
   onPressRef?: (ref: VerseRef) => void;
 };
 
+export function messageContainsTable(text: string): boolean {
+  return splitBlocks(text).some((block) => block.type === 'table');
+}
+
 export function FormattedMessage({ text, textColor, linkColor, onPressRef }: Props) {
   const theme = useTheme();
   const blocks = useMemo(() => splitBlocks(text), [text]);
 
   return (
-    <View style={{ gap: theme.spacing.xs, alignSelf: 'stretch' }}>
+    <View style={{ gap: theme.spacing.xs }}>
       {blocks.map((block, bi) => {
         if (block.type === 'table') {
           return <MarkdownTable key={bi} header={block.header} rows={block.rows} />;

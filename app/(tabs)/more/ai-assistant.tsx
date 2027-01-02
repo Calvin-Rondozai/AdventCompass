@@ -14,10 +14,11 @@ import { GROQ_AVAILABLE } from '@/services/groqAssistant';
 import { loadChatHistory, saveChatHistory } from '@/services/aiChatHistory';
 import { ensureSearchIndexBuilt, resolveSourceLink, SearchChunk } from '@/database/searchIndex';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { FormattedMessage } from '@/components/ai/FormattedMessage';
+import { FormattedMessage, messageContainsTable } from '@/components/ai/FormattedMessage';
 import { VersePopup, VerseRef } from '@/components/bible/VersePopup';
 import { Body, Label } from '@/components/ui/Typography';
 import { newLocalId } from '@/utils/localId';
+import { withPlayStoreLink } from '@/constants/legal';
 
 function greetingMessage(name: string | null): ChatMessage {
   return {
@@ -155,9 +156,9 @@ function ThinkingBubble() {
 
 function AssistantBubble({ text }: { text: string }) {
   const theme = useTheme();
-  const wide = text.includes('|') || /<table/i.test(text);
+  const wide = messageContainsTable(text);
   return (
-    <View style={{ alignSelf: 'flex-start', maxWidth: wide ? '95%' : '85%', width: wide ? '95%' : undefined, flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.xs }}>
+    <View style={{ alignSelf: 'flex-start', maxWidth: '85%', width: wide ? '85%' : undefined, flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.xs }}>
       <View
         style={{
           width: 24,
@@ -177,8 +178,6 @@ function AssistantBubble({ text }: { text: string }) {
           borderBottomLeftRadius: 4,
           padding: theme.spacing.sm + 2,
           flexShrink: 1,
-          flex: 1,
-          alignSelf: 'stretch',
         }}
       >
         <FormattedMessage text={text} textColor={theme.colors.text} />
@@ -328,7 +327,7 @@ export default function AIAssistantScreen() {
   }, [messages, sending, streamingText]);
 
   const handleCopy = async (id: string, text: string) => {
-    await Clipboard.setStringAsync(text);
+    await Clipboard.setStringAsync(withPlayStoreLink(text));
     setCopiedId(id);
     setTimeout(() => setCopiedId((current) => (current === id ? null : current)), 1200);
   };
@@ -395,9 +394,9 @@ export default function AIAssistantScreen() {
           ListFooterComponent={sending ? typedStreamingText ? <AssistantBubble text={typedStreamingText} /> : <ThinkingBubble /> : null}
           ListFooterComponentStyle={{ marginTop: theme.spacing.sm }}
           renderItem={({ item }) => {
-            const wide = item.role === 'assistant' && (item.text.includes('|') || /<table/i.test(item.text));
+            const wide = item.role === 'assistant' && messageContainsTable(item.text);
             return (
-            <View style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: wide ? '95%' : '85%', width: wide ? '95%' : undefined }}>
+            <View style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', width: wide ? '85%' : undefined }}>
               <View
                 style={{
                   flexDirection: 'row',
@@ -427,8 +426,6 @@ export default function AIAssistantScreen() {
                     borderBottomLeftRadius: item.role === 'assistant' ? 4 : theme.radius.md,
                     padding: theme.spacing.sm + 2,
                     flexShrink: 1,
-                    flex: item.role === 'assistant' ? 1 : undefined,
-                    alignSelf: item.role === 'assistant' ? 'stretch' : undefined,
                   }}
                 >
                   {item.role === 'assistant' ? (

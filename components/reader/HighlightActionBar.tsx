@@ -8,6 +8,7 @@ import { HIGHLIGHT_COLORS, HIGHLIGHT_SWATCH, HighlightColor } from '@/database/h
 import { IconTip } from '@/components/ui/IconTip';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body } from '@/components/ui/Typography';
+import { withPlayStoreLink } from '@/constants/legal';
 
 type Props = {
   wordCount: number;
@@ -34,7 +35,7 @@ export function HighlightActionBar({
   const handleCopy = async () => {
     const text = selectedText?.trim();
     if (!text) return;
-    const payload = reference ? `"${text}"\n\n${reference}` : text;
+    const payload = withPlayStoreLink(reference ? `"${text}"\n\n${reference}` : text);
     await Clipboard.setStringAsync(payload);
     if (Platform.OS === 'android') ToastAndroid.show('Copied', ToastAndroid.SHORT);
   };

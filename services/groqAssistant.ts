@@ -179,7 +179,7 @@ function sendGroqRequest(
         // line — so `accumulated` is always still empty here on that path, meaning the
         // retry loop below never re-sends a request after any visible text has already
         // started streaming to the user.
-        reject(new GroqHttpError(xhr.status, `Groq API error ${xhr.status}: ${xhr.responseText.slice(0, 300)}`));
+        reject(new GroqHttpError(xhr.status, `Groq request failed (${xhr.status})`));
         return;
       }
       // A stream that ends without a trailing "\n" leaves the last line in
@@ -257,39 +257,18 @@ export async function answerOnlineFromContext(
       return result;
     } catch (err) {
       lastError = err;
-      // Only 401 (bad/revoked key) and 429 (quota/rate-limit exhausted) mean "try the
-      // next key" — anything else (network failure, a genuine 5xx, a malformed request)
-      // would fail identically on every other key too, so surface it immediately instead
-      // of burning through the whole list on a problem no key can fix.
       const status = err instanceof GroqHttpError ? err.status : undefined;
-      if (status !== 401 && status !== 429) throw err;
+      // 400 is a bad payload — every key would fail the same way. Everything else
+      // (401/403 key, 413/429 quota, 5xx, empty body, timeout, network) can succeed
+      // on the next account, so keep rotating.
+      if (status === 400) break;
     }
   }
-  throw lastError;
+  throw lastError instanceof Error ? lastError : new Error('assistant unavailable');
 }
 
 // Raw errors here are either a fetch-level network exception or our own thrown Error
 // wrapping Groq's HTTP status — neither is meaningful to someone who isn't a developer.
-export function describeGroqError(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
-  const lower = raw.toLowerCase();
-  if (/unable to resolve host|no address associated|enotfound|network request failed|network is unreachable|failed to fetch/.test(lower)) {
-    return 'No internet connection. Check your connection and try again.';
-  }
-  if (/\b401\b|invalid api key|unauthorized/.test(lower)) {
-    return "The assistant isn't configured correctly (invalid API key). Please try again later.";
-  }
-  if (/\b429\b|rate limit/.test(lower)) {
-    return 'The assistant is temporarily rate-limited. Try again in a moment.';
-  }
-  if (/timed? ?out/.test(lower)) {
-    return 'The request timed out. Check your connection and try again.';
-  }
-  // Anything else (a 400/403/404/500 from Groq, an unexpected exception, etc.) used to
-  // fall through to a fully generic message with zero diagnostic value — genuinely
-  // impossible to tell "bad API key that isn't literally a 401", "model access denied",
-  // "malformed request" and "actually just a transient server error" apart from the same
-  // wording. Surfacing the real detail (truncated — this can be a full response body)
-  // makes this debuggable the next time it happens instead of a black box.
-  return `Couldn't reach the assistant right now (${raw.slice(0, 200)}). Try again.`;
+export function describeGroqError(_err: unknown): string {
+  return "Couldn't reach the AI assistant.";
 }

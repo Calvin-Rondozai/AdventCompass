@@ -36,6 +36,7 @@ import { getKv, setKv } from '@/database/kv';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
 import { useUsageTracker } from '@/hooks/useUsageTracker';
 import { useTheme } from '@/theme/ThemeProvider';
+import { withPlayStoreLink } from '@/constants/legal';
 
 const INTRO_SEEN_KEY = 'bible_scroll_intro_seen';
 
@@ -262,7 +263,7 @@ export default function BibleScrollScreen() {
 
   const shareCard = async (card: ScrollCard) => {
     await Share.share({
-      message: `“${card.text}”\n\n— ${card.attribution}\n\nShared from AdventCompass Bible Scroll`,
+      message: withPlayStoreLink(`“${card.text}”\n\n— ${card.attribution}\n\nShared from AdventCompass Bible Scroll`),
     }).catch(() => {});
     recordScrollEvent(db, card, 'share').catch(() => {});
   };
