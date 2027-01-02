@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { findScriptureRefs } from '@/database/scriptureRefs';
@@ -65,9 +65,17 @@ function splitGfmTables(text: string): Block[] {
 
     const collected: string[] = [line];
     let j = i + 1;
-    while (j < lines.length && isTableRow(lines[j])) {
-      collected.push(lines[j]);
-      j++;
+    while (j < lines.length) {
+      if (isTableRow(lines[j])) {
+        collected.push(lines[j]);
+        j++;
+        continue;
+      }
+      if (lines[j].trim() === '' && j + 1 < lines.length && isTableRow(lines[j + 1])) {
+        j++;
+        continue;
+      }
+      break;
     }
 
     const hasSeparator = collected.some(isSeparatorRow);
@@ -180,30 +188,48 @@ function renderInlineChildren(
   return nodes;
 }
 
+function columnWidths(header: string[], rows: string[][], tableWidth: number): number[] {
+  const columns = Math.max(header.length, ...rows.map((r) => r.length), 1);
+  const raw = Array.from({ length: columns }, (_, ci) => {
+    const samples = [header[ci] ?? '', ...rows.map((r) => r[ci] ?? '')];
+    const longest = samples.reduce((n, s) => Math.max(n, s.length), 0);
+    return Math.min(220, Math.max(72, longest * 7.2 + 20));
+  });
+  const total = raw.reduce((a, b) => a + b, 0);
+  if (total <= tableWidth) {
+    const extra = tableWidth - total;
+    const grow = raw.map((w, i) => (i === columns - 1 ? 1 : 0.35));
+    const growSum = grow.reduce((a, b) => a + b, 0);
+    return raw.map((w, i) => w + extra * (grow[i] / growSum));
+  }
+  const scale = tableWidth / total;
+  return raw.map((w) => Math.max(72, w * scale));
+}
+
 function MarkdownTable({ header, rows }: { header: string[]; rows: string[][] }) {
   const theme = useTheme();
   const { width: screenWidth } = useWindowDimensions();
   const columns = Math.max(header.length, ...rows.map((r) => r.length), 1);
-  const minCol = columns > 3 ? 92 : 0;
-  const tableMinWidth = minCol > 0 ? Math.max(screenWidth - 96, columns * minCol) : undefined;
+  const available = Math.max(220, screenWidth - 72);
+  const needsScroll = columns >= 4;
+  const tableWidth = needsScroll ? Math.max(available, columns * 120) : available;
+  const widths = columnWidths(header, rows, tableWidth);
 
   const cellWrap = (ci: number, headerCell?: boolean) => ({
-    flex: 1,
-    minWidth: minCol || undefined,
+    width: widths[ci],
     paddingVertical: 8,
     paddingHorizontal: 8,
-    borderRightWidth: ci < columns - 1 ? 1 : 0,
+    borderRightWidth: ci < columns - 1 ? StyleSheet.hairlineWidth : 0,
     borderRightColor: theme.colors.border,
-    justifyContent: 'center' as const,
+    justifyContent: 'flex-start' as const,
     backgroundColor: headerCell ? theme.colors.primarySoft : undefined,
   });
 
   const grid = (
     <View
       style={{
-        minWidth: tableMinWidth,
-        width: tableMinWidth ? undefined : '100%',
-        borderWidth: 1,
+        width: tableWidth,
+        borderWidth: StyleSheet.hairlineWidth,
         borderColor: theme.colors.border,
         borderRadius: theme.radius.sm,
         overflow: 'hidden',
@@ -213,16 +239,16 @@ function MarkdownTable({ header, rows }: { header: string[]; rows: string[][] })
       <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
         {Array.from({ length: columns }).map((_, ci) => (
           <View key={`h-${ci}`} style={cellWrap(ci, true)}>
-            <Body
+            <Text
               style={{
                 fontFamily: theme.fontFamily.sansBold,
-                fontSize: theme.fontSize.sm,
+                fontSize: 13,
                 lineHeight: 18,
                 color: theme.colors.text,
               }}
             >
               {renderInlineChildren(header[ci] ?? '', `h-${ci}`, theme.fontFamily.sansBold)}
-            </Body>
+            </Text>
           </View>
         ))}
       </View>
@@ -232,16 +258,16 @@ function MarkdownTable({ header, rows }: { header: string[]; rows: string[][] })
           style={{
             flexDirection: 'row',
             alignItems: 'stretch',
-            borderTopWidth: 1,
+            borderTopWidth: StyleSheet.hairlineWidth,
             borderTopColor: theme.colors.border,
             backgroundColor: ri % 2 === 1 ? theme.colors.surfaceMuted : theme.colors.surface,
           }}
         >
           {Array.from({ length: columns }).map((_, ci) => (
             <View key={ci} style={cellWrap(ci)}>
-              <Body style={{ fontSize: theme.fontSize.sm, lineHeight: 18, color: theme.colors.text }}>
+              <Text style={{ fontSize: 13, lineHeight: 18, color: theme.colors.text }}>
                 {renderInlineChildren(row[ci] ?? '', `r${ri}-${ci}`, theme.fontFamily.sansBold)}
-              </Body>
+              </Text>
             </View>
           ))}
         </View>
@@ -249,13 +275,16 @@ function MarkdownTable({ header, rows }: { header: string[]; rows: string[][] })
     </View>
   );
 
+  if (!needsScroll) {
+    return <View style={{ marginVertical: theme.spacing.xs }}>{grid}</View>;
+  }
+
   return (
     <ScrollView
       horizontal
       nestedScrollEnabled
-      showsHorizontalScrollIndicator={columns > 3}
-      style={{ marginVertical: theme.spacing.xs, alignSelf: 'stretch' }}
-      contentContainerStyle={{ flexGrow: 1 }}
+      showsHorizontalScrollIndicator
+      style={{ marginVertical: theme.spacing.xs }}
     >
       {grid}
     </ScrollView>
