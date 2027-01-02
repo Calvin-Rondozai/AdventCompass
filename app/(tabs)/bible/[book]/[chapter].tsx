@@ -536,14 +536,14 @@ export default function ChapterReaderScreen() {
     });
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['left', 'right', 'bottom']}>
+      <AdaptiveContent style={{ flex: 1 }}>
       <GestureDetector gesture={swipeGesture}>
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xl }}
           showsVerticalScrollIndicator={false}
         >
-          <AdaptiveContent>
           {loading ? (
             <PageLoader />
           ) : loadError ? (
@@ -707,7 +707,6 @@ export default function ChapterReaderScreen() {
               );
             })
           )}
-          </AdaptiveContent>
         </ScrollView>
       </GestureDetector>
 
@@ -785,6 +784,7 @@ export default function ChapterReaderScreen() {
           renderProgress={renderProgress}
         />
       )}
+      </AdaptiveContent>
 
       <TranslationSheet
         visible={showVersionSheet}

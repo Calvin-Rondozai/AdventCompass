@@ -53,7 +53,7 @@ export default function BibleBooksScreen() {
   }, [navigation, theme, openVersionSheet]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['left', 'right', 'bottom']}>
       <AdaptiveContent style={{ flex: 1 }}>
       {loaded && position && (
         <View style={{ paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.xs }}>

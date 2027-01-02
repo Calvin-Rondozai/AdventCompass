@@ -98,8 +98,6 @@ export default function PrayerListScreen() {
                   flexDirection: 'row',
                   alignItems: 'flex-start',
                   paddingVertical: theme.spacing.md,
-                  borderBottomWidth: index === prayers.length - 1 ? 0 : 1,
-                  borderBottomColor: theme.colors.border,
                 }}
               >
                 <View style={{ flex: 1 }}>

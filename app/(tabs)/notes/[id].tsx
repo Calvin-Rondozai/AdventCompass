@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, TextInput, ToastAndroid, View } from 'react-native';
+import { AppState, BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, TextInput, ToastAndroid, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -145,70 +145,86 @@ export default function NoteEditorScreen() {
     };
   }, [db, isNew, params.id]);
 
-  // Persist to whichever row already exists (creating it on first content, the same
-  // way it'll be finalized on close) so nothing is lost if the note is backgrounded or
-  // swiped away without an explicit save action — the point of autosave.
-  const persist = useCallback(
-    async (data: { title: string; category: NoteCategory; blocks: NoteBlock[]; color: HighlightColor | null }) => {
-      if (existing) {
-        await updateNote(db, existing.id, { ...data, title: data.title.trim() || 'Untitled' });
-        return existing.id;
-      }
-      const id = await createNote(db, { ...data, title: data.title.trim() || 'Untitled', linked_verse: linkedVerse });
-      setExisting({
-        id,
-        title: data.title,
-        content: '',
-        category: data.category,
-        linked_verse: linkedVerse,
-        pinned: 0,
-        archived: 0,
-        reminder_time: null,
-        reminder_enabled: 0,
-        checklist: null,
-        color: data.color,
-        image_uri: null,
-        blocks: JSON.stringify(data.blocks),
-        created_date: new Date().toISOString(),
-      });
-      return id;
-    },
-    [db, existing, linkedVerse]
-  );
-
-  const autosaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => {
-    if (!loaded) return;
-    if (!title.trim() && !hasRealContent(blocks) && !existing) return;
-    clearTimeout(autosaveTimer.current);
-    autosaveTimer.current = setTimeout(() => {
-      persist({ title, category, blocks, color });
-    }, 700);
-    return () => clearTimeout(autosaveTimer.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, category, blocks, color, loaded]);
-
-  // Refs mirror the latest state/persist fn so the unmount effect below (which only runs
-  // once, on the way out) always flushes whatever was last typed — even if it fires
-  // inside the 700ms debounce window, e.g. a quick back-navigation or modal swipe-dismiss.
+  const existingRef = useRef(existing);
+  existingRef.current = existing;
   const latestRef = useRef({ title, category, blocks, color });
   latestRef.current = { title, category, blocks, color };
-  const persistRef = useRef(persist);
-  persistRef.current = persist;
   const reminderRef = useRef({ reminderEnabled, reminderHour, reminderMinute });
   reminderRef.current = { reminderEnabled, reminderHour, reminderMinute };
-  // Set once handleDelete has already settled this note's fate, so the
-  // unmount flush below doesn't write against a row that was just removed.
   const finalizedRef = useRef(false);
+  const persistChain = useRef(Promise.resolve<number | null>(null));
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const persistLatest = useCallback(async (): Promise<number | null> => {
+    const data = latestRef.current;
+    const row = existingRef.current;
+    if (finalizedRef.current && !row) return null;
+    if (!data.title.trim() && !hasRealContent(data.blocks) && !row) return null;
+    const payload = { ...data, title: data.title.trim() || 'Untitled' };
+    if (row) {
+      await updateNote(db, row.id, payload);
+      return row.id;
+    }
+    const id = await createNote(db, { ...payload, linked_verse: linkedVerse });
+    const created: Note = {
+      id,
+      title: payload.title,
+      content: '',
+      category: data.category,
+      linked_verse: linkedVerse,
+      pinned: 0,
+      archived: 0,
+      reminder_time: null,
+      reminder_enabled: 0,
+      checklist: null,
+      color: data.color,
+      image_uri: null,
+      blocks: JSON.stringify(data.blocks),
+      created_date: new Date().toISOString(),
+    };
+    existingRef.current = created;
+    setExisting(created);
+    return id;
+  }, [db, linkedVerse]);
+
+  const enqueuePersist = useCallback((): Promise<number | null> => {
+    const next = persistChain.current.then(persistLatest, persistLatest);
+    persistChain.current = next.catch(() => null);
+    return next;
+  }, [persistLatest]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (!title.trim() && !hasRealContent(blocks) && !existingRef.current) return;
+    clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = setTimeout(() => {
+      void enqueuePersist();
+    }, 400);
+    return () => clearTimeout(autosaveTimer.current);
+  }, [title, category, blocks, color, loaded, enqueuePersist]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        clearTimeout(autosaveTimer.current);
+        void enqueuePersist();
+      }
+    });
+    return () => sub.remove();
+  }, [enqueuePersist]);
 
   const flushNote = useCallback(async (showFeedback: boolean) => {
     if (finalizedRef.current) return;
-    const data = latestRef.current;
-    if (!data.title.trim() && !hasRealContent(data.blocks)) return;
-    finalizedRef.current = true;
     clearTimeout(autosaveTimer.current);
+    Keyboard.dismiss();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    if (finalizedRef.current) return;
+    const data = latestRef.current;
+    if (!data.title.trim() && !hasRealContent(data.blocks) && !existingRef.current) return;
     try {
-      const noteId = await persistRef.current(data);
+      const noteId = await enqueuePersist();
+      if (noteId == null) return;
+      finalizedRef.current = true;
       const { reminderEnabled: on, reminderHour: hour, reminderMinute: minute } = reminderRef.current;
       const reminderTime = `${pad(hour)}:${pad(minute)}`;
       await setNoteReminder(db, noteId, on ? reminderTime : null, on);
@@ -228,7 +244,7 @@ export default function NoteEditorScreen() {
       finalizedRef.current = false;
       console.error('Failed to save note', error);
     }
-  }, [db]);
+  }, [db, enqueuePersist]);
 
   const flushRef = useRef(flushNote);
   flushRef.current = flushNote;
@@ -307,10 +323,11 @@ export default function NoteEditorScreen() {
 
   const handleToggleArchive = useCallback(async () => {
     if (!existing) return;
-    finalizedRef.current = true;
     allowLeaveRef.current = true;
     try {
-      await persistRef.current(latestRef.current);
+      Keyboard.dismiss();
+      await enqueuePersist();
+      finalizedRef.current = true;
       await toggleNoteArchived(db, existing.id);
       if (existing.category === 'prayer') refreshPrayerReminders(db).catch(() => {});
       router.back();
@@ -319,7 +336,7 @@ export default function NoteEditorScreen() {
       allowLeaveRef.current = false;
       console.error('Failed to archive note', error);
     }
-  }, [db, existing]);
+  }, [db, existing, enqueuePersist]);
 
   // Splits whichever text block last had focus at its remembered cursor position and
   // sandwiches the new block between the two halves — "insert where my pointer is." If
@@ -388,7 +405,11 @@ export default function NoteEditorScreen() {
   }, []);
 
   const handleTextChange = useCallback((id: string, text: string) => {
-    setBlocks((prev) => prev.map((b) => (b.id === id && b.type === 'text' ? { ...b, text } : b)));
+    setBlocks((prev) => {
+      const next = prev.map((b) => (b.id === id && b.type === 'text' ? { ...b, text } : b));
+      latestRef.current = { ...latestRef.current, blocks: next };
+      return next;
+    });
   }, []);
 
   const handleTextFocus = useCallback((id: string) => {
@@ -400,7 +421,11 @@ export default function NoteEditorScreen() {
   }, []);
 
   const handleChecklistChange = useCallback((id: string, items: ChecklistItem[]) => {
-    setBlocks((prev) => prev.map((b) => (b.id === id && b.type === 'checklist' ? { ...b, items } : b)));
+    setBlocks((prev) => {
+      const next = prev.map((b) => (b.id === id && b.type === 'checklist' ? { ...b, items } : b));
+      latestRef.current = { ...latestRef.current, blocks: next };
+      return next;
+    });
   }, []);
 
   const handleRemoveBlock = useCallback((id: string) => {
@@ -447,7 +472,15 @@ export default function NoteEditorScreen() {
 
         <TextInput
           value={title}
-          onChangeText={setTitle}
+          onChangeText={(t) => {
+            latestRef.current = { ...latestRef.current, title: t };
+            setTitle(t);
+          }}
+          onEndEditing={(e) => {
+            const t = e.nativeEvent.text;
+            latestRef.current = { ...latestRef.current, title: t };
+            setTitle(t);
+          }}
           placeholder="Title"
           placeholderTextColor={theme.colors.textFaint}
           style={{

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import { getKv } from '@/database/kv';
-import { HYMNAL_LAST_LANGUAGE_KEY, HymnalLanguage } from '@/database/hymnal';
+import { HYMNAL_LAST_LANGUAGE_KEY, isHymnalLanguage } from '@/database/hymnal';
 import { PageLoader } from '@/components/ui/PageLoader';
 
 // The hymnal tab no longer has its own language-picker landing screen — it opens
@@ -16,7 +16,7 @@ export default function HymnalIndexRedirect() {
     let cancelled = false;
     getKv(db, HYMNAL_LAST_LANGUAGE_KEY).then((value) => {
       if (cancelled) return;
-      const lang: HymnalLanguage = value === 'shona' || value === 'ndebele' ? value : 'english';
+      const lang = isHymnalLanguage(value) ? value : 'english';
       router.replace({ pathname: '/hymnal/[language]', params: { language: lang } });
     }).catch(() => {});
     return () => {

@@ -25,8 +25,6 @@ export default function TopicalVersesScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingVertical: theme.spacing.md,
-                borderBottomWidth: index === TOPICS.length - 1 ? 0 : 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <Heart size={22} color={theme.colors.accent} strokeWidth={1.75} />

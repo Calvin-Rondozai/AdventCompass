@@ -76,9 +76,9 @@ export function useFabBottom(): number {
   if (tablet || !isTabBarShown(pathname, scrollVisible, segments as string[], tablet)) {
     return insets.bottom + 32;
   }
-  // Docked tab bar: 64 tall and flush to the bottom edge, with its content padded
+  // Docked tab bar: 56 tall and flush to the bottom edge, with its content padded
   // above the safe-area inset. Leave a clear gap so the FAB floats above it.
-  return 64 + insets.bottom + 20;
+  return 56 + insets.bottom + 20;
 }
 
 export function useScrollToHideTabBar() {

@@ -328,7 +328,11 @@ function RootReady({ onReady, splashDone }: { onReady: () => void; splashDone: b
           dark surfaces/headers, which is why the status bar (clock/battery/signal) was
           disappearing. "auto" doesn't work here since it means "invert display's own color",
           not "match app theme". */}
-      <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar
+        style={theme.scheme === 'dark' ? 'light' : 'dark'}
+        backgroundColor={theme.colors.surface}
+        translucent={false}
+      />
       <NavigationThemeProvider value={navTheme}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />

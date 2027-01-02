@@ -94,6 +94,8 @@ export function NoteBlockItem({
           <TextInput
             value={block.text}
             onChangeText={(t) => onTextChange(block.id, t)}
+            onEndEditing={(e) => onTextChange(block.id, e.nativeEvent.text)}
+            onBlur={(e) => onTextChange(block.id, e.nativeEvent.text)}
             onFocus={() => onTextFocus(block.id)}
             onSelectionChange={(e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) =>
               onTextSelectionChange(block.id, e.nativeEvent.selection.start)
@@ -142,6 +144,12 @@ export function NoteBlockItem({
                   value={item.text}
                   onChangeText={(text) =>
                     onChecklistChange(block.id, block.items.map((it) => (it.id === item.id ? { ...it, text } : it)))
+                  }
+                  onEndEditing={(e) =>
+                    onChecklistChange(
+                      block.id,
+                      block.items.map((it) => (it.id === item.id ? { ...it, text: e.nativeEvent.text } : it))
+                    )
                   }
                   placeholder="List item"
                   placeholderTextColor={theme.colors.textFaint}

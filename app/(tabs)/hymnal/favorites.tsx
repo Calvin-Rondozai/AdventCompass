@@ -3,12 +3,13 @@ import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Heart } from '@/components/ui/Icon';
+import { ChevronRight, Heart } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { getHymn, HYMNALS } from '@/database/hymnal';
 import { getFavoriteHymns, HymnFavorite, toggleHymnFavorite } from '@/database/hymnFavorites';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
 import { Body, Label } from '@/components/ui/Typography';
 
@@ -35,7 +36,8 @@ export default function HymnFavoritesScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['left', 'right', 'bottom']}>
+      <AdaptiveContent style={{ flex: 1 }}>
       <FlatList
         data={favorites}
         keyExtractor={(f) => String(f.number)}
@@ -45,7 +47,7 @@ export default function HymnFavoritesScreen() {
             No favorite hymns yet — open a hymn and tap the heart to add one.
           </Body>
         }
-        renderItem={({ item, index }) => {
+        renderItem={({ item }) => {
           const hymn = getHymn(item.language, item.number);
           const languageLabel = HYMNALS.find((h) => h.code === item.language)?.label ?? item.language;
           return (
@@ -59,14 +61,24 @@ export default function HymnFavoritesScreen() {
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  paddingVertical: theme.spacing.md,
-                  borderBottomWidth: index === favorites.length - 1 ? 0 : 1,
-                  borderBottomColor: theme.colors.border,
+                  paddingVertical: theme.spacing.sm,
+                  gap: theme.spacing.sm,
                 }}
               >
-                <Body style={{ width: 40, color: theme.colors.textFaint, fontFamily: theme.fontFamily.sansSemiBold }}>
-                  {item.number}
-                </Body>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: theme.colors.primarySoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold, fontSize: theme.fontSize.sm }}>
+                    {item.number}
+                  </Body>
+                </View>
                 <View style={{ flex: 1 }}>
                   <Body style={{ fontFamily: theme.fontFamily.sansMedium }}>{hymn?.title ?? 'Untitled'}</Body>
                   <Label style={{ marginTop: 2 }}>{languageLabel}</Label>
@@ -74,11 +86,13 @@ export default function HymnFavoritesScreen() {
                 <PressableScale onPress={() => handleRemove(item)} scaleTo={0.8} style={{ padding: 4 }}>
                   <Heart size={18} color={theme.colors.danger} fill={theme.colors.danger} strokeWidth={1.75} />
                 </PressableScale>
+                <ChevronRight size={18} color={theme.colors.textFaint} />
               </View>
             </PressableScale>
           );
         }}
       />
+      </AdaptiveContent>
     </SafeAreaView>
   );
 }

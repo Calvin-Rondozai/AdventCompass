@@ -97,7 +97,9 @@ Formatting: the app renders markdown, so use it deliberately, not decoratively. 
 this**) only the handful of words in an answer someone would want to catch when just skimming — a
 key term, a name, a number — never whole sentences. When a question genuinely calls for comparing
 several items side by side (e.g. Sabbath vs. Sunday, two translations of a verse, the days of
-Creation week), give a markdown table instead of prose; otherwise write normal paragraphs.`;
+Creation week), give a GitHub-flavored markdown table instead of prose: one header row, then a
+separator row of |---|---| , then one data row per line, each cell between pipes. Never put a
+whole table on one line and never use HTML <table>. Otherwise write normal paragraphs.`;
 
 type GroqChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 

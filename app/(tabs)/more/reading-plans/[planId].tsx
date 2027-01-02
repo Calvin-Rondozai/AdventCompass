@@ -157,8 +157,6 @@ export default function ReadingPlanDetailScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingVertical: theme.spacing.sm + 2,
-                borderBottomWidth: index === plan.days.length - 1 ? 0 : 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <PressableScale onPress={() => toggleDay(item.day)} scaleTo={0.85}>

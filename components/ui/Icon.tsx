@@ -17,7 +17,10 @@ type IconProps = {
 };
 
 function isFilled(fill?: string) {
-  return !!fill && fill !== 'transparent' && fill !== 'none';
+  // Default to the filled glyph when callers omit `fill` (cards, headers). Tab
+  // icons pass fill="transparent" when inactive so they can show the outline.
+  if (fill === 'transparent' || fill === 'none') return false;
+  return true;
 }
 
 function makeIcon(filledName: keyof typeof Ionicons.glyphMap, outlineName?: keyof typeof Ionicons.glyphMap) {
@@ -53,7 +56,7 @@ export const Bell = makeIcon('notifications');
 export const BookHeart = makeIcon('heart-circle');
 export const Bookmark = makeIcon('bookmark', 'bookmark-outline');
 export const BookMarked = makeIcon('bookmarks');
-export const BookOpen = makeIcon('book');
+export const BookOpen = makeIcon('book', 'book-outline');
 export const CalendarDays = makeIcon('calendar');
 export const CalendarClock = makeIcon('calendar-number');
 export const Check = makeIcon('checkmark');
@@ -96,20 +99,20 @@ export const ImageIcon = makeIcon('image', 'image-outline');
 export const GripVertical = makeIcon('reorder-three', 'reorder-three-outline');
 export const Headset = makeIcon('headset', 'headset-outline');
 export const Highlighter = makeIcon('color-wand', 'color-wand-outline');
-export const Home = makeIcon('home');
+export const Home = makeIcon('home', 'home-outline');
 export const Info = makeIcon('information-circle');
 export const Languages = makeIcon('language');
 export const Library = makeIcon('library');
 export const Link2 = makeIcon('link');
 export const ListChecks = makeIcon('list');
 export const Mail = makeIcon('mail');
-export const Menu = makeIcon('menu');
+export const Menu = makeIcon('menu', 'menu-outline');
 export const Minus = makeIcon('remove');
 export const Monitor = makeIcon('desktop');
 export const Moon = makeIcon('moon');
 export const MoreHorizontal = makeIcon('ellipsis-horizontal');
 export const MoreVertical = makeIcon('ellipsis-vertical');
-export const Music = makeIcon('musical-notes');
+export const Music = makeIcon('musical-notes', 'musical-notes-outline');
 export const SheetMusic = makeIcon('musical-notes-outline');
 export const Palette = makeIcon('color-palette');
 export const Pause = makeIcon('pause-circle', 'pause-circle-outline');

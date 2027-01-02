@@ -133,66 +133,59 @@ export default function HealthScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['bottom']}>
       <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md, paddingBottom: theme.spacing.xxl }}>
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-          <AnimatedCard style={{ flex: 1, alignItems: 'center' }}>
-            <Label style={{ marginBottom: theme.spacing.sm }}>Water Intake</Label>
-            <WaterBottle progress={waterMl / waterGoal} size={80} />
-            <Body style={{ fontFamily: theme.fontFamily.sansSemiBold, marginTop: theme.spacing.sm }}>
+          <AnimatedCard style={{ flex: 1 }}>
+            <Label>Water Intake</Label>
+            <View style={{ alignItems: 'flex-start', marginTop: theme.spacing.xs }}>
+              <WaterBottle progress={waterMl / waterGoal} size={56} />
+            </View>
+            <Body style={{ fontFamily: theme.fontFamily.sansSemiBold, marginTop: theme.spacing.xs, textAlign: 'left' }}>
               {mlToCups(waterMl)} / {mlToCups(waterGoal)} cups
             </Body>
-            <Label style={{ fontSize: 10, marginTop: 2 }}>4 cups = 1 L</Label>
-            <View style={{ flexDirection: 'row', gap: theme.spacing.md, marginTop: theme.spacing.sm }}>
-              <View style={{ alignItems: 'center', gap: 4 }}>
-                <PressableScale onPress={handleRemoveWater} disabled={waterMl <= 0}>
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: theme.radius.pill,
-                      backgroundColor: theme.colors.surfaceMuted,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      opacity: waterMl <= 0 ? 0.4 : 1,
-                    }}
-                  >
-                    <Minus size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-                  </View>
-                </PressableScale>
-                <Label style={{ fontSize: 10 }}>-1 cup</Label>
-              </View>
-              <View style={{ alignItems: 'center', gap: 4 }}>
-                <PressableScale onPress={handleDrinkWater}>
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: theme.radius.pill,
-                      backgroundColor: theme.colors.primary,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Plus size={16} color={theme.colors.onPrimary} strokeWidth={2.4} />
-                  </View>
-                </PressableScale>
-                <Label style={{ fontSize: 10 }}>+1 cup</Label>
-              </View>
-              <View style={{ alignItems: 'center', gap: 4 }}>
-                <PressableScale onPress={() => openGoalEditor('water')}>
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: theme.radius.pill,
-                      backgroundColor: theme.colors.surfaceMuted,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Pencil size={14} color={theme.colors.textMuted} strokeWidth={1.75} />
-                  </View>
-                </PressableScale>
-                <Label style={{ fontSize: 10 }}>Edit goal</Label>
-              </View>
+            <Label style={{ fontSize: 10, marginTop: 4, textAlign: 'left' }}>4 cups = 1 L</Label>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-start', gap: theme.spacing.sm, marginTop: theme.spacing.sm }}>
+              <PressableScale onPress={handleRemoveWater} disabled={waterMl <= 0}>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: theme.radius.pill,
+                    backgroundColor: theme.colors.surfaceMuted,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: waterMl <= 0 ? 0.4 : 1,
+                  }}
+                >
+                  <Minus size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
+                </View>
+              </PressableScale>
+              <PressableScale onPress={handleDrinkWater}>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: theme.radius.pill,
+                    backgroundColor: theme.colors.primary,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Plus size={16} color={theme.colors.onPrimary} strokeWidth={2.4} />
+                </View>
+              </PressableScale>
+              <PressableScale onPress={() => openGoalEditor('water')}>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: theme.radius.pill,
+                    backgroundColor: theme.colors.surfaceMuted,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Pencil size={14} color={theme.colors.textMuted} strokeWidth={1.75} />
+                </View>
+              </PressableScale>
             </View>
           </AnimatedCard>
 

@@ -50,8 +50,6 @@ export default function CommentaryBookListScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingVertical: theme.spacing.sm + 2,
-                borderBottomWidth: index === section.data.length - 1 ? 0 : 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <Body style={{ flex: 1 }}>{item.name}</Body>

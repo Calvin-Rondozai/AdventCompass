@@ -57,8 +57,6 @@ export default function ReadingPlansScreen() {
           flexDirection: 'row',
           alignItems: 'center',
           paddingVertical: theme.spacing.md,
-          borderBottomWidth: 1,
-          borderBottomColor: theme.colors.border,
         }}
       >
         <PressableScale
@@ -97,8 +95,6 @@ export default function ReadingPlansScreen() {
               alignItems: 'center',
               paddingVertical: theme.spacing.md,
               marginBottom: theme.spacing.md,
-              borderBottomWidth: 1,
-              borderBottomColor: theme.colors.border,
             }}
           >
             <Sparkles size={24} color={theme.colors.accent} strokeWidth={1.75} />

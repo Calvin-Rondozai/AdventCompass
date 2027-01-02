@@ -11,7 +11,7 @@ export default function HymnalStackLayout() {
         headerStyle: { backgroundColor: theme.colors.surface },
         headerTintColor: theme.colors.primary,
         headerTitleStyle: { fontFamily: theme.fontFamily.serifBold, fontSize: theme.fontSize.lg, color: theme.colors.text },
-        headerTitleAlign: 'center',
+        headerTitleAlign: 'left',
         headerShadowVisible: false,
         headerBackTitleVisible: false,
         contentStyle: { backgroundColor: theme.colors.background },

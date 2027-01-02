@@ -27,7 +27,7 @@ type FloatingTabBarProps = {
   };
 };
 
-export const FLOATING_TAB_BAR_HEIGHT = 64;
+export const FLOATING_TAB_BAR_HEIGHT = 56;
 
 export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBarProps) {
   const theme = useTheme();
@@ -70,10 +70,11 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
 
   const items = state.routes.map((route, index) => {
     if (route.name === 'bible-scroll') return null;
-    const { options } = descriptors[route.key];
+    const options = descriptors[route.key]?.options;
+    if (!options) return null;
     const focused = state.index === index;
     const color = focused ? theme.colors.primary : theme.colors.textFaint;
-    const icon = options.tabBarIcon?.({ focused, color, size: focused ? 30 : 22 });
+    const icon = options.tabBarIcon?.({ focused, color, size: 20 });
     const label = options.title ?? route.name;
 
     const onPress = () => {
@@ -95,17 +96,17 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
           tablet
             ? {
                 width: 60,
-                borderRadius: 18,
+                borderRadius: theme.radius.pill,
                 overflow: 'hidden',
                 backgroundColor: focused ? theme.colors.primarySoft : 'transparent',
               }
             : {
                 flex: focused ? 1.8 : 1,
-                height: 50,
-                marginHorizontal: 2,
-                borderRadius: 25,
-                overflow: 'hidden',
-                backgroundColor: focused ? theme.colors.primarySoft : 'transparent',
+                height: '100%',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: 4,
+                paddingHorizontal: 2,
               }
         }
       >
@@ -116,29 +117,37 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
           onPress={onPress}
           onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           android_ripple={{ color: 'transparent' }}
-          style={{
-            flex: tablet ? undefined : 1,
-            flexDirection: tablet ? 'column' : 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: tablet ? 4 : focused ? 10 : 4,
-            paddingVertical: tablet ? 10 : 0,
-            gap: tablet ? 4 : 6,
-          }}
+          style={
+            tablet
+              ? {
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 4,
+                  paddingVertical: 10,
+                  gap: 4,
+                }
+              : {
+                  flex: 1,
+                  width: '100%',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 999,
+                  backgroundColor: focused ? theme.colors.primarySoft : 'transparent',
+                  gap: 2,
+                }
+          }
         >
           {icon}
-          {tablet || focused ? (
-            <Text
-              numberOfLines={1}
-              style={{
-                fontFamily: theme.fontFamily.sansSemiBold,
-                fontSize: tablet ? 11 : 13,
-                color,
-              }}
-            >
-              {label}
-            </Text>
-          ) : null}
+          <Text
+            numberOfLines={1}
+            style={{
+              fontFamily: theme.fontFamily.sansSemiBold,
+              fontSize: 10,
+              color,
+            }}
+          >
+            {label}
+          </Text>
         </Pressable>
       </View>
     );
@@ -181,8 +190,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: theme.colors.surface,
-          paddingBottom: insets.bottom,
+          paddingBottom: Math.max(insets.bottom, 10),
         },
         phoneStyle,
       ]}
@@ -192,8 +200,12 @@ export function FloatingTabBar({ state, descriptors, navigation }: FloatingTabBa
           height: FLOATING_TAB_BAR_HEIGHT,
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: 8,
-          overflow: 'hidden',
+          justifyContent: 'space-between',
+          paddingHorizontal: 6,
+          marginHorizontal: 36,
+          borderRadius: theme.radius.pill,
+          backgroundColor: theme.colors.surface,
+          ...theme.shadow.card,
         }}
       >
         {items}

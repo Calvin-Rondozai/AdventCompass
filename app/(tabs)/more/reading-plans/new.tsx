@@ -99,8 +99,6 @@ export default function NewReadingPlanScreen() {
                       flexDirection: 'row',
                       justifyContent: 'space-between',
                       paddingVertical: theme.spacing.sm + 2,
-                      borderBottomWidth: index === matchingBooks.length - 1 ? 0 : 1,
-                      borderBottomColor: theme.colors.border,
                     }}
                   >
                     <Body>{item.name}</Body>

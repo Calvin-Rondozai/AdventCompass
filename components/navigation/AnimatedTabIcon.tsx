@@ -24,9 +24,9 @@ export function AnimatedTabIcon({ Icon, focused, color }: Props) {
   return (
     <Animated.View style={iconStyle}>
       <Icon
-        size={focused ? 30 : 22}
+        size={focused ? 20 : 18}
         color={color}
-        strokeWidth={focused ? 2.4 : 1.8}
+        strokeWidth={focused ? 2.2 : 1.8}
         fill={focused ? color : 'transparent'}
       />
     </Animated.View>

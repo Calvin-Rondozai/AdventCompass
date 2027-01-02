@@ -150,8 +150,6 @@ export default function TopicalVerseListScreen() {
             <View
               style={{
                 paddingVertical: theme.spacing.md,
-                borderBottomWidth: index === resolved.length - 1 ? 0 : 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <Label style={{ color: theme.colors.primary, marginBottom: 4 }}>

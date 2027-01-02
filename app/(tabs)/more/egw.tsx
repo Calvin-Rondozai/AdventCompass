@@ -52,8 +52,6 @@ export default function EgwBookListScreen() {
               <View
                 style={{
                   paddingVertical: theme.spacing.md,
-                  borderBottomWidth: index === books.length - 1 ? 0 : 1,
-                  borderBottomColor: theme.colors.border,
                   opacity: ready ? 1 : 0.45,
                   gap: theme.spacing.xs,
                 }}

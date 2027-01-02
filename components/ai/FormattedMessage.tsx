@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { findScriptureRefs } from '@/database/scriptureRefs';
+import { parseTableFromText } from '@/utils/markdownTable';
 import { Body } from '@/components/ui/Typography';
 import type { VerseRef } from '@/components/bible/VersePopup';
 
@@ -10,9 +11,6 @@ type TableBlock = { type: 'table'; header: string[]; rows: string[][] };
 type TextBlock = { type: 'text'; text: string };
 type Block = TableBlock | TextBlock;
 
-// The model is told to use markdown for comparisons and emphasis — this used to render
-// as literal asterisks and pipe characters. Only **bold** and GFM-style tables are worth
-// handling; the model isn't relied on to close italics or nested markup consistently.
 function isTableRow(line: string): boolean {
   const trimmed = line.trim();
   return trimmed.includes('|') && trimmed.length > 0;
@@ -32,39 +30,100 @@ function splitCells(line: string): string[] {
     .map((c) => c.trim());
 }
 
-function splitBlocks(text: string): Block[] {
+function padTable(header: string[], rows: string[][]): { header: string[]; rows: string[][] } {
+  const columns = Math.max(header.length, ...rows.map((r) => r.length), 1);
+  return {
+    header: Array.from({ length: columns }, (_, i) => header[i] ?? ''),
+    rows: rows.map((row) => Array.from({ length: columns }, (_, i) => row[i] ?? '')),
+  };
+}
+
+function splitGfmTables(text: string): Block[] {
   const lines = text.split('\n');
   const blocks: Block[] = [];
   let buffer: string[] = [];
 
   const flushBuffer = () => {
     const joined = buffer.join('\n').trim();
-    if (joined) blocks.push({ type: 'text', text: joined });
+    if (joined) {
+      const collapsed = parseTableFromText(joined);
+      if (collapsed && collapsed.header.length >= 2 && (joined.match(/\|/g) ?? []).length >= 3 && !joined.includes('\n')) {
+        blocks.push({ type: 'table', ...padTable(collapsed.header, collapsed.rows) });
+      } else {
+        blocks.push({ type: 'text', text: joined });
+      }
+    }
     buffer = [];
   };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (isTableRow(line) && i + 1 < lines.length && isSeparatorRow(lines[i + 1])) {
-      flushBuffer();
-      const header = splitCells(line);
-      let j = i + 2;
-      const rows: string[][] = [];
-      while (j < lines.length && isTableRow(lines[j]) && !isSeparatorRow(lines[j])) {
-        rows.push(splitCells(lines[j]));
-        j++;
-      }
-      blocks.push({ type: 'table', header, rows });
-      i = j - 1;
-    } else {
+    if (!isTableRow(line) || isSeparatorRow(line)) {
       buffer.push(line);
+      continue;
     }
+
+    const collected: string[] = [line];
+    let j = i + 1;
+    while (j < lines.length && isTableRow(lines[j])) {
+      collected.push(lines[j]);
+      j++;
+    }
+
+    const hasSeparator = collected.some(isSeparatorRow);
+    const dataRows = collected.filter((l) => !isSeparatorRow(l)).map(splitCells);
+    const columnCount = Math.max(0, ...dataRows.map((r) => r.length));
+    const isTable = dataRows.length >= 2 && columnCount >= 2 && (hasSeparator || dataRows.length >= 2);
+
+    if (!isTable) {
+      buffer.push(line);
+      continue;
+    }
+
+    flushBuffer();
+    const header = dataRows[0];
+    const rows = dataRows.slice(1);
+    blocks.push({ type: 'table', ...padTable(header, rows) });
+    i = j - 1;
   }
   flushBuffer();
   return blocks;
 }
 
-// Splits **bold** spans out of a plain-text run.
+function splitBlocks(text: string): Block[] {
+  const normalized = text.replace(/\r\n/g, '\n');
+  const htmlRe = /<table[\s\S]*?<\/table>/gi;
+  const pieces: string[] = [];
+  const kinds: Array<'html' | 'text'> = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = htmlRe.exec(normalized))) {
+    if (match.index > last) {
+      pieces.push(normalized.slice(last, match.index));
+      kinds.push('text');
+    }
+    pieces.push(match[0]);
+    kinds.push('html');
+    last = match.index + match[0].length;
+  }
+  if (last < normalized.length) {
+    pieces.push(normalized.slice(last));
+    kinds.push('text');
+  }
+  if (pieces.length === 0) return splitGfmTables(normalized);
+
+  const blocks: Block[] = [];
+  pieces.forEach((piece, i) => {
+    if (kinds[i] === 'html') {
+      const parsed = parseTableFromText(piece);
+      if (parsed) blocks.push({ type: 'table', ...padTable(parsed.header, parsed.rows) });
+      return;
+    }
+    blocks.push(...splitGfmTables(piece));
+  });
+  return blocks;
+}
+
 function splitBold(text: string): { text: string; bold: boolean }[] {
   const parts: { text: string; bold: boolean }[] = [];
   const re = /\*\*(.+?)\*\*/g;
@@ -79,9 +138,6 @@ function splitBold(text: string): { text: string; bold: boolean }[] {
   return parts;
 }
 
-// Renders one line's worth of inline content as children of a single parent <Body> —
-// nested <Text> spans lay out inline (unlike sibling Views), which is what lets a bold
-// word or a tappable verse reference sit mid-sentence instead of breaking to its own line.
 function renderInlineChildren(
   text: string,
   keyPrefix: string,
@@ -126,47 +182,82 @@ function renderInlineChildren(
 
 function MarkdownTable({ header, rows }: { header: string[]; rows: string[][] }) {
   const theme = useTheme();
-  const columns = header.length;
-  const cellStyle = (ci: number) => ({
-    minWidth: 90,
-    paddingVertical: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.sm,
+  const { width: screenWidth } = useWindowDimensions();
+  const columns = Math.max(header.length, ...rows.map((r) => r.length), 1);
+  const minCol = columns > 3 ? 92 : 0;
+  const tableMinWidth = minCol > 0 ? Math.max(screenWidth - 96, columns * minCol) : undefined;
+
+  const cellWrap = (ci: number, headerCell?: boolean) => ({
+    flex: 1,
+    minWidth: minCol || undefined,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
     borderRightWidth: ci < columns - 1 ? 1 : 0,
     borderRightColor: theme.colors.border,
+    justifyContent: 'center' as const,
+    backgroundColor: headerCell ? theme.colors.primarySoft : undefined,
   });
 
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: theme.spacing.xs }}>
-      <View style={{ borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.sm, overflow: 'hidden' }}>
-        <View style={{ flexDirection: 'row', backgroundColor: theme.colors.accentSoft }}>
-          {header.map((cell, ci) => (
-            <View key={ci} style={cellStyle(ci)}>
-              <Body style={{ fontFamily: theme.fontFamily.sansBold, fontSize: theme.fontSize.sm, color: theme.colors.text }}>
-                {renderInlineChildren(cell, `h-${ci}`, theme.fontFamily.sansBold)}
+  const grid = (
+    <View
+      style={{
+        minWidth: tableMinWidth,
+        width: tableMinWidth ? undefined : '100%',
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        borderRadius: theme.radius.sm,
+        overflow: 'hidden',
+        backgroundColor: theme.colors.surface,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+        {Array.from({ length: columns }).map((_, ci) => (
+          <View key={`h-${ci}`} style={cellWrap(ci, true)}>
+            <Body
+              style={{
+                fontFamily: theme.fontFamily.sansBold,
+                fontSize: theme.fontSize.sm,
+                lineHeight: 18,
+                color: theme.colors.text,
+              }}
+            >
+              {renderInlineChildren(header[ci] ?? '', `h-${ci}`, theme.fontFamily.sansBold)}
+            </Body>
+          </View>
+        ))}
+      </View>
+      {rows.map((row, ri) => (
+        <View
+          key={ri}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'stretch',
+            borderTopWidth: 1,
+            borderTopColor: theme.colors.border,
+            backgroundColor: ri % 2 === 1 ? theme.colors.surfaceMuted : theme.colors.surface,
+          }}
+        >
+          {Array.from({ length: columns }).map((_, ci) => (
+            <View key={ci} style={cellWrap(ci)}>
+              <Body style={{ fontSize: theme.fontSize.sm, lineHeight: 18, color: theme.colors.text }}>
+                {renderInlineChildren(row[ci] ?? '', `r${ri}-${ci}`, theme.fontFamily.sansBold)}
               </Body>
             </View>
           ))}
         </View>
-        {rows.map((row, ri) => (
-          <View
-            key={ri}
-            style={{
-              flexDirection: 'row',
-              borderTopWidth: 1,
-              borderTopColor: theme.colors.border,
-              backgroundColor: ri % 2 === 1 ? theme.colors.surfaceMuted : 'transparent',
-            }}
-          >
-            {Array.from({ length: columns }).map((_, ci) => (
-              <View key={ci} style={cellStyle(ci)}>
-                <Body style={{ fontSize: theme.fontSize.sm, color: theme.colors.text }}>
-                  {renderInlineChildren(row[ci] ?? '', `r${ri}-${ci}`, theme.fontFamily.sansBold)}
-                </Body>
-              </View>
-            ))}
-          </View>
-        ))}
-      </View>
+      ))}
+    </View>
+  );
+
+  return (
+    <ScrollView
+      horizontal
+      nestedScrollEnabled
+      showsHorizontalScrollIndicator={columns > 3}
+      style={{ marginVertical: theme.spacing.xs, alignSelf: 'stretch' }}
+      contentContainerStyle={{ flexGrow: 1 }}
+    >
+      {grid}
     </ScrollView>
   );
 }
@@ -178,15 +269,12 @@ type Props = {
   onPressRef?: (ref: VerseRef) => void;
 };
 
-// Drop-in replacement for a plain <Body>{text}</Body> in an assistant chat bubble —
-// renders **bold** spans, GFM-style tables, and (when linkColor/onPressRef are given)
-// tappable scripture references, instead of showing the model's raw markdown syntax.
 export function FormattedMessage({ text, textColor, linkColor, onPressRef }: Props) {
   const theme = useTheme();
   const blocks = useMemo(() => splitBlocks(text), [text]);
 
   return (
-    <View style={{ gap: theme.spacing.xs }}>
+    <View style={{ gap: theme.spacing.xs, alignSelf: 'stretch' }}>
       {blocks.map((block, bi) => {
         if (block.type === 'table') {
           return <MarkdownTable key={bi} header={block.header} rows={block.rows} />;

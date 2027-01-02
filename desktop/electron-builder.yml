@@ -1,9 +1,11 @@
-{
-  "appId": "adventcompass.desktop",
-  "productName": "AdventCompass",
-  "files": ["main.cjs", "public/**/*"],
-  "asar": false,
-  "win": {
-    "target": "portable"
-  }
-}
+appId: adventcompass.desktop
+productName: AdventCompass
+files:
+  - main.cjs
+  - public/**/*
+asar: false
+win:
+  target: portable
+# The `public/` folder (Expo web export) is generated at build time and is
+# gitignored because it previously contained inlined API keys. It must exist
+# next to main.cjs before running electron-builder.

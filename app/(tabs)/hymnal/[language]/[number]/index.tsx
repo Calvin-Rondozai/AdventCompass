@@ -8,7 +8,7 @@ import { runOnJS } from 'react-native-reanimated';
 import { Download, Heart, Library, Pause, Play, SheetMusic } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { getHymn, HYMNALS } from '@/database/hymnal';
+import { getHymn, HYMNALS, isHymnSectionLabel } from '@/database/hymnal';
 import { toggleHymnFavorite, getFavoriteHymnNumbers } from '@/database/hymnFavorites';
 import { getHymnAudioUri, hasHymnAudio, isHymnAudioOffered } from '@/database/hymnAudioAssets';
 import { hasHymnSheetMusic, isHymnSheetOffered } from '@/database/hymnSheetMusicAssets';
@@ -18,6 +18,7 @@ import { useAudioPlayerContext } from '@/contexts/AudioPlayerProvider';
 import { HymnNumberJump, HymnNumberJumpHandle } from '@/components/bible/HymnNumberJump';
 import { HymnalLanguageSheet, HymnalLanguageSheetHandle } from '@/components/hymnal/HymnalLanguageSheet';
 import { showAlert } from '@/components/ui/AppAlert';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { useScrollToHideTabBar } from '@/hooks/useTabBarVisibility';
@@ -109,6 +110,7 @@ export default function HymnDetailScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: hymn ? `${hymn.number}. ${hymn.title}` : '',
+      headerTitleAlign: 'left',
       headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <PressableScale onPress={handleOpenSheetMusic} style={{ padding: theme.spacing.xs }}>
@@ -117,42 +119,42 @@ export default function HymnDetailScreen() {
                 {sheetPercent === null ? '…' : `${sheetPercent}%`}
               </Body>
             ) : sheetOffered && !sheetReady ? (
-              <Download size={20} color={theme.colors.primary} strokeWidth={1.75} />
+              <Download size={24} color={theme.colors.primary} strokeWidth={2} />
             ) : (
               <SheetMusic
-                size={20}
+                size={24}
                 color={sheetReady ? theme.colors.text : theme.colors.textFaint}
-                strokeWidth={1.75}
+                strokeWidth={2}
               />
             )}
           </PressableScale>
           <PressableScale onPress={handlePlay} style={{ padding: theme.spacing.xs }}>
             {isThisPlaying && playing ? (
-              <Pause size={20} color={theme.colors.primary} strokeWidth={1.75} />
+              <Pause size={24} color={theme.colors.primary} strokeWidth={2} />
             ) : audioBusy ? (
               <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold, fontSize: theme.fontSize.xs }}>
                 {audioPercent === null ? '…' : `${audioPercent}%`}
               </Body>
             ) : audioOffered && !audioReady ? (
-              <Download size={20} color={theme.colors.primary} strokeWidth={1.75} />
+              <Download size={24} color={theme.colors.primary} strokeWidth={2} />
             ) : (
               <Play
-                size={20}
+                size={24}
                 color={isThisPlaying ? theme.colors.primary : audioReady ? theme.colors.text : theme.colors.textFaint}
-                strokeWidth={1.75}
+                strokeWidth={2}
               />
             )}
           </PressableScale>
           <PressableScale onPress={handleToggleFavorite} style={{ padding: theme.spacing.xs }}>
             <Heart
-              size={20}
+              size={24}
               color={isFavorite ? theme.colors.danger : theme.colors.text}
               fill={isFavorite ? theme.colors.danger : undefined}
-              strokeWidth={1.75}
+              strokeWidth={2}
             />
           </PressableScale>
           <PressableScale onPress={() => languageSheetRef.current?.open()} style={{ padding: theme.spacing.xs }}>
-            <Library size={20} color={theme.colors.text} strokeWidth={1.75} />
+            <Library size={24} color={theme.colors.text} strokeWidth={2} />
           </PressableScale>
         </View>
       ),
@@ -181,7 +183,7 @@ export default function HymnDetailScreen() {
 
   if (!hymn) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['left', 'right', 'bottom']}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <Body>This hymn doesn't exist.</Body>
         </View>
@@ -190,7 +192,8 @@ export default function HymnDetailScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]} onTouchStart={revealDialer}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['left', 'right', 'bottom']} onTouchStart={revealDialer}>
+      <AdaptiveContent style={{ flex: 1 }}>
       <GestureDetector gesture={swipeGesture}>
         <ScrollView
           contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xl }}
@@ -199,10 +202,10 @@ export default function HymnDetailScreen() {
           onTouchStart={revealDialer}
           showsVerticalScrollIndicator={false}
         >
-          <Heading style={{ marginBottom: theme.spacing.md, textAlign: 'center' }}>{hymn.title}</Heading>
+          <Heading style={{ marginBottom: theme.spacing.md }}>{hymn.title}</Heading>
 
           {hymn.lyrics.split('\n').map((line, i) => {
-            const isChorus = /^chorus[:.]?\s*$/i.test(line.trim());
+            const isChorus = isHymnSectionLabel(line);
             return (
               <Body
                 key={i}
@@ -210,7 +213,7 @@ export default function HymnDetailScreen() {
                   fontFamily: isChorus ? theme.fontFamily.serifBold : theme.fontFamily.serifRegular,
                   fontSize: theme.fontSize.md,
                   lineHeight: theme.lineHeight.lg,
-                  textAlign: 'center',
+                  textAlign: 'left',
                 }}
               >
                 {line || ' '}
@@ -219,6 +222,7 @@ export default function HymnDetailScreen() {
           })}
         </ScrollView>
       </GestureDetector>
+      </AdaptiveContent>
 
       <HymnNumberJump ref={jumpRef} language={lang} replaceNavigation />
       <HymnalLanguageSheet ref={languageSheetRef} currentLanguage={lang} hymnNumber={num} />

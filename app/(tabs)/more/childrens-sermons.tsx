@@ -39,8 +39,6 @@ export default function ChildrensSermonsListScreen() {
             <View
               style={{
                 paddingVertical: theme.spacing.sm + 2,
-                borderBottomWidth: index === sermons.length - 1 ? 0 : 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>

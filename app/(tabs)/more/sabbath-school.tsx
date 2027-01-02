@@ -452,8 +452,6 @@ export default function SabbathSchoolScreen() {
             flexDirection: 'row' as const,
             alignItems: 'center' as const,
             paddingVertical: theme.spacing.sm + 2,
-            borderBottomWidth: index === data.length - 1 ? 0 : 1,
-            borderBottomColor: theme.colors.border,
           };
 
           if (item.kind === 'downloaded') {

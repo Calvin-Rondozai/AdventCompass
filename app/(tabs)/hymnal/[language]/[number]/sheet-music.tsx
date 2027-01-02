@@ -72,21 +72,22 @@ export default function HymnSheetMusicScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: hymn ? `${hymn.number}. ${hymn.title}` : 'Sheet Music',
+      headerTitleAlign: 'left',
       headerRight: () => (
         <PressableScale onPress={handlePlay} style={{ padding: theme.spacing.xs }}>
           {isThisPlaying && playing ? (
-            <Pause size={20} color={theme.colors.primary} strokeWidth={1.75} />
+            <Pause size={24} color={theme.colors.primary} strokeWidth={2} />
           ) : audioBusy ? (
             <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold, fontSize: theme.fontSize.xs }}>
               {audioPercent === null ? '…' : `${audioPercent}%`}
             </Body>
           ) : audioOffered && !audioReady ? (
-            <Download size={20} color={theme.colors.primary} strokeWidth={1.75} />
+            <Download size={24} color={theme.colors.primary} strokeWidth={2} />
           ) : (
             <Play
-              size={20}
+              size={24}
               color={isThisPlaying ? theme.colors.primary : audioReady ? theme.colors.text : theme.colors.textFaint}
-              strokeWidth={1.75}
+              strokeWidth={2}
             />
           )}
         </PressableScale>

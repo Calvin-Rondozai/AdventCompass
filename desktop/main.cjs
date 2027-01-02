@@ -77,13 +77,28 @@ function createWindow(port) {
     height: 800,
     minWidth: 800,
     minHeight: 600,
-    show: true,
+    // Start hidden so the user never sees a white flash while the local
+    // server is still warming up or the page is parsing.
+    show: false,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
     },
   });
+
+  // Remove the default menu bar (File / Edit / View / ...) on Windows & Linux.
+  win.removeMenu();
+
+  win.webContents.on('did-fail-load', (event, errorCode, errorDescription) => {
+    console.error('Desktop window failed to load:', errorCode, errorDescription);
+  });
+
+  win.webContents.on('did-finish-load', () => {
+    win.show();
+    win.focus();
+  });
+
   win.loadURL(`http://127.0.0.1:${port}/`);
 }
 

@@ -4,6 +4,7 @@ import { invalidateChapterCache } from './bible';
 import { withSerializedTransaction } from './transaction';
 import { loadJsonAsset } from './loadJsonAsset';
 import type { VerseTuple } from './parseRemoteBible';
+import { normalizeVerseText } from '@/utils/verseText';
 
 // Android's SQLite is often compiled with SQLITE_MAX_VARIABLE_NUMBER=999. Each verse
 // binds 5 values, so batches must stay under that or the whole translation insert
@@ -30,7 +31,13 @@ export async function insertTranslationVerses(
     for (let i = 0; i < verses.length; i += INSERT_BATCH_SIZE) {
       const chunk = verses.slice(i, i + INSERT_BATCH_SIZE);
       const placeholders = chunk.map(() => '(?,?,?,?,?)').join(',');
-      const params = chunk.flatMap((v) => [translation, ...v]);
+      const params = chunk.flatMap(([book, chapter, verse, text]) => [
+        translation,
+        book,
+        chapter,
+        verse,
+        normalizeVerseText(text),
+      ]);
       await db.runAsync(
         `INSERT INTO bible (translation, book, chapter, verse, text) VALUES ${placeholders}`,
         params

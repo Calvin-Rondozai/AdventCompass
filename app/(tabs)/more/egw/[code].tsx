@@ -135,8 +135,6 @@ export default function EgwChapterListScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingVertical: theme.spacing.sm + 2,
-                borderBottomWidth: index === chapters.length - 1 ? 0 : 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <Label style={{ width: 28 }}>{item.number}</Label>

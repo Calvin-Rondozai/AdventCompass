@@ -4,7 +4,7 @@
     "slug": "maranatha-one",
     "owner": "rondozaicalvin",
     "scheme": "maranathaone",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.rondozaicalvin.adventcompass",
-      "versionCode": 3,
+      "versionCode": 5,
       "permissions": [
         "ACCESS_NETWORK_STATE",
         "WAKE_LOCK",

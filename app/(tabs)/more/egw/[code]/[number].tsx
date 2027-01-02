@@ -310,7 +310,6 @@ export default function EgwChapterReaderScreen() {
         <View style={{ alignItems: 'center', marginBottom: theme.spacing.lg }}>
           <Label style={{ marginBottom: 4, letterSpacing: 1 }}>CHAPTER {chapter.number}</Label>
           <Heading style={{ textAlign: 'center' }}>{chapter.title}</Heading>
-          <View style={{ width: 48, height: 2, borderRadius: 1, backgroundColor: theme.colors.border, marginTop: theme.spacing.sm }} />
         </View>
         {paragraphs.map((para, i) => {
           const color = highlights.get(i);

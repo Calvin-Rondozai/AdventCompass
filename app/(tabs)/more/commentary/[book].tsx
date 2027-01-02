@@ -40,8 +40,6 @@ export default function CommentaryChapterListScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingVertical: theme.spacing.sm + 2,
-                borderBottomWidth: index === chapters.length - 1 ? 0 : 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <Body style={{ flex: 1 }}>Chapter {item.number}</Body>

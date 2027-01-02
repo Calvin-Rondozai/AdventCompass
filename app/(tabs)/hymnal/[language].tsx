@@ -3,7 +3,7 @@ import { FlatList, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Heart, Library, Search as SearchIcon, X } from '@/components/ui/Icon';
+import { ChevronRight, Heart, Library, Search as SearchIcon, X } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { getHymns, HYMNAL_LAST_LANGUAGE_KEY, HYMNALS, HymnalLanguage } from '@/database/hymnal';
@@ -88,13 +88,13 @@ export default function HymnalListScreen() {
             style={{ padding: theme.spacing.xs }}
           >
             {showSearch ? (
-              <X size={20} color={theme.colors.text} strokeWidth={1.75} />
+              <X size={24} color={theme.colors.text} strokeWidth={2} />
             ) : (
-              <SearchIcon size={20} color={theme.colors.text} strokeWidth={1.75} />
+              <SearchIcon size={24} color={theme.colors.text} strokeWidth={2} />
             )}
           </PressableScale>
           <PressableScale onPress={() => languageSheetRef.current?.open()} style={{ padding: theme.spacing.xs }}>
-            <Library size={20} color={theme.colors.text} strokeWidth={1.75} />
+            <Library size={24} color={theme.colors.text} strokeWidth={2} />
           </PressableScale>
         </View>
       ),
@@ -103,7 +103,7 @@ export default function HymnalListScreen() {
   }, [navigation, theme, showSearch, info]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['left', 'right', 'bottom']}>
       {showSearch && (
         <View style={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.sm }}>
           <View
@@ -140,7 +140,7 @@ export default function HymnalListScreen() {
         data={filtered}
         keyExtractor={(h) => String(h.number)}
         contentContainerStyle={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
-        renderItem={({ item, index }) => {
+        renderItem={({ item }) => {
           const isFavorite = favorites.has(item.number);
           return (
             <PressableScale onPress={() => goToHymn(item.number)} scaleTo={0.99}>
@@ -148,23 +148,34 @@ export default function HymnalListScreen() {
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  paddingVertical: theme.spacing.md,
-                  borderBottomWidth: index === filtered.length - 1 ? 0 : 1,
-                  borderBottomColor: theme.colors.border,
+                  paddingVertical: theme.spacing.sm,
+                  gap: theme.spacing.sm,
                 }}
               >
-                <Body style={{ width: 40, color: theme.colors.textFaint, fontFamily: theme.fontFamily.sansSemiBold }}>
-                  {item.number}
-                </Body>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: theme.colors.primarySoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Body style={{ color: theme.colors.primary, fontFamily: theme.fontFamily.sansSemiBold, fontSize: theme.fontSize.sm }}>
+                    {item.number}
+                  </Body>
+                </View>
                 <Body style={{ flex: 1, fontFamily: theme.fontFamily.sansMedium }}>{item.title}</Body>
                 <PressableScale onPress={() => handleToggleFavorite(item.number)} scaleTo={0.8} style={{ padding: 4 }}>
                   <Heart
                     size={18}
                     color={isFavorite ? theme.colors.danger : theme.colors.textFaint}
-                    fill={isFavorite ? theme.colors.danger : undefined}
+                    fill={isFavorite ? theme.colors.danger : 'transparent'}
                     strokeWidth={1.75}
                   />
                 </PressableScale>
+                <ChevronRight size={18} color={theme.colors.textFaint} />
               </View>
             </PressableScale>
           );

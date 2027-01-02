@@ -77,6 +77,8 @@ export default function HomeDashboard() {
   const chapterOfDay = getChapterADay();
   const greeting = useSabbathGreeting();
   const weekDays = habits.week.bible_study.length === 7 ? habits.week.bible_study : [];
+  const waterCups = mlToCups(habits.waterMl);
+  const waterGoalCups = mlToCups(habits.waterGoalMl);
   // useFocusEffect (not a plain effect) so downloading a new quarterly from the Sabbath
   // School screen and returning to Home picks up today's lesson immediately, instead of
   // only on the next cold app start.
@@ -407,48 +409,44 @@ export default function HomeDashboard() {
 
           {/* Water tracker */}
           <AnimatedCard delay={200}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Droplets size={28} color={theme.colors.primary} strokeWidth={1.75} />
-              <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
-                <Label>Water Intake</Label>
-                <Heading style={{ fontSize: theme.fontSize.lg, marginTop: 2 }}>
-                  {mlToCups(habits.waterMl)}
-                  <Body style={{ color: theme.colors.textMuted }}> / {mlToCups(habits.waterGoalMl)} cups</Body>
-                </Heading>
-                <Body style={{ color: theme.colors.textFaint, fontSize: theme.fontSize.xs, marginTop: 2 }}>
-                  Keep it up! You can do it.
+            <Label>Water Intake</Label>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: theme.spacing.sm, gap: theme.spacing.sm }}>
+              <PressableScale onPress={() => habits.undoWater()} disabled={habits.waterMl <= 0} scaleTo={0.92}>
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: theme.radius.pill,
+                    backgroundColor: theme.colors.surfaceMuted,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: habits.waterMl <= 0 ? 0.4 : 1,
+                  }}
+                >
+                  <Minus size={18} color={theme.colors.text} strokeWidth={2.4} />
+                </View>
+              </PressableScale>
+              <PressableScale onPress={() => habits.drinkWater()} scaleTo={0.92}>
+                <View
+                  style={{
+                    height: 40,
+                    paddingHorizontal: theme.spacing.md,
+                    borderRadius: theme.radius.pill,
+                    backgroundColor: theme.colors.primary,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Body style={{ color: theme.colors.onPrimary, fontFamily: theme.fontFamily.sansSemiBold }}>+1 cup</Body>
+                </View>
+              </PressableScale>
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <Heading style={{ fontSize: theme.fontSize.xl, color: theme.colors.primary }}>{waterCups}</Heading>
+                <Body style={{ color: theme.colors.textMuted, fontFamily: theme.fontFamily.sansMedium }}>
+                  / {waterGoalCups} cups
                 </Body>
               </View>
-              <View style={{ alignItems: 'center', gap: theme.spacing.xs }}>
-                <WaterBottle progress={habits.waterMl / habits.waterGoalMl} size={72} />
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-                  <PressableScale onPress={() => habits.drinkWater()}>
-                    <View
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: theme.radius.pill,
-                        backgroundColor: theme.colors.primary,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Plus size={15} color={theme.colors.onPrimary} strokeWidth={2.4} />
-                    </View>
-                  </PressableScale>
-                  <PressableScale onPress={() => habits.undoWater()} disabled={habits.waterMl <= 0}>
-                    <Body
-                      style={{
-                        color: theme.colors.textFaint,
-                        fontSize: theme.fontSize.xs,
-                        opacity: habits.waterMl <= 0 ? 0.4 : 1,
-                      }}
-                    >
-                      <Minus size={10} color={theme.colors.textFaint} strokeWidth={2.4} /> undo
-                    </Body>
-                  </PressableScale>
-                </View>
-              </View>
+              <WaterBottle progress={habits.waterMl / habits.waterGoalMl} size={80} />
             </View>
           </AnimatedCard>
 

@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import type { HymnalLanguage } from './hymnal';
+import { isHymnalLanguage, type HymnalLanguage } from './hymnal';
 
 export type HymnFavorite = { number: number; language: HymnalLanguage; created_date: string };
 
@@ -24,7 +24,7 @@ export async function getFavoriteHymns(db: SQLiteDatabase): Promise<HymnFavorite
   for (const r of rows) {
     if (seen.has(r.number)) continue;
     seen.add(r.number);
-    const language: HymnalLanguage = r.language === 'shona' || r.language === 'ndebele' ? r.language : 'english';
+    const language: HymnalLanguage = isHymnalLanguage(r.language) ? r.language : 'english';
     result.push({ number: r.number, language, created_date: r.created_date });
   }
   return result;

@@ -1,3 +1,4 @@
+import { normalizeVerseText } from '@/utils/verseText';
 import { BIBLE_BOOKS } from './bibleBooks';
 
 export type VerseTuple = [book: string, chapter: number, verse: number, text: string];
@@ -174,10 +175,10 @@ function booksFromPayload(data: unknown): RemoteBook[] {
 }
 
 function verseText(entry: unknown): string {
-  if (typeof entry === 'string') return entry.trim();
+  if (typeof entry === 'string') return normalizeVerseText(entry);
   if (entry && typeof entry === 'object' && 'text' in entry) {
     const text = (entry as { text: unknown }).text;
-    if (typeof text === 'string') return text.trim();
+    if (typeof text === 'string') return normalizeVerseText(text);
   }
   return '';
 }

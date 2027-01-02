@@ -63,8 +63,6 @@ export default function SpecialDaysScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingVertical: theme.spacing.md,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <CalendarDays size={24} color={isSoon ? theme.colors.primary : theme.colors.textFaint} strokeWidth={1.75} />

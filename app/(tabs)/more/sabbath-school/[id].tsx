@@ -50,8 +50,6 @@ export default function SabbathQuarterLessonsScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingVertical: theme.spacing.sm + 2,
-                borderBottomWidth: index === quarter.lessons.length - 1 ? 0 : 1,
-                borderBottomColor: theme.colors.border,
               }}
             >
               <Label style={{ width: 32, color: isThisWeek ? theme.colors.primary : theme.colors.textMuted }}>{item.week}</Label>

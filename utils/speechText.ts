@@ -11,7 +11,7 @@ const MAX_CHUNK_LENGTH = 3800;
 // sub-chunks instead of jumping to a "next" that doesn't exist yet.
 export function splitForSpeech(key: string, text: string): ReadAloudChunk[] {
   if (text.length <= MAX_CHUNK_LENGTH) return [{ key, text }];
-  const sentences = text.split(/(?<=[.!?])\s+/);
+  const sentences = text.replace(/([.!?])\s+/g, '$1\n').split('\n');
   const out: ReadAloudChunk[] = [];
   let buf = '';
   for (const sentence of sentences) {

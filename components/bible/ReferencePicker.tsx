@@ -9,6 +9,7 @@ import { getChapterVerseCount } from '@/database/bible';
 import { getLocalizedBookName, getShortBookName } from '@/database/bookNames';
 import { useBibleTranslation } from '@/hooks/useBibleTranslation';
 import { FLOATING_TAB_SCROLL_PADDING } from '@/hooks/useTabBarVisibility';
+import { CONTENT_MAX_WIDTH } from '@/hooks/useBreakpoint';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Body, Label } from '@/components/ui/Typography';
 
@@ -36,6 +37,7 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
   const [selectedBook, setSelectedBook] = useState(initialBook ?? '');
   const [selectedChapter, setSelectedChapter] = useState<number | null>(initialChapter ?? null);
   const [verseCount, setVerseCount] = useState(0);
+  const [measuredWidth, setMeasuredWidth] = useState(0);
 
   // Re-sync when the host screen is re-entered with different initial values (e.g.
   // tapping a different chapter's header while already on this route) rather than
@@ -91,11 +93,12 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
   }, [selectedBook, selectedChapter]);
 
   const { width: windowWidth } = useWindowDimensions();
+  const gridWidth = Math.min(measuredWidth || windowWidth, CONTENT_MAX_WIDTH);
   const gridPadding = theme.spacing.lg * 2;
-  const gridContentWidth = Math.max(0, windowWidth - gridPadding);
+  const gridContentWidth = Math.max(0, gridWidth - gridPadding);
   const bookColumns = 5;
   const bookGap = theme.spacing.xs;
-  const bookCellWidth = (windowWidth - gridPadding - bookGap * (bookColumns - 1)) / bookColumns;
+  const bookCellWidth = (gridContentWidth - bookGap * (bookColumns - 1)) / bookColumns;
   // Keep the chapter and verse circles compact instead of letting them balloon on wider
   // phones/tablets. Both grids use the same target diameter and gap so they render at
   // identical sizes, and the column count grows to fill the available width.
@@ -112,9 +115,16 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
   const verseColumns = circleColumns;
   const verseGap = circleGap;
   const verseCellSize = circleSize;
+  const bookGridInner = bookColumns * bookCellWidth + bookGap * (bookColumns - 1);
+  const circleGridInner = circleColumns * circleSize + circleGap * (circleColumns - 1);
+  const bookSidePad = Math.max(theme.spacing.lg, (gridWidth - bookGridInner) / 2);
+  const circleSidePad = Math.max(theme.spacing.lg, (gridWidth - circleGridInner) / 2);
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, width: '100%', alignSelf: 'center' }} onLayout={(e) => {
+      const width = e.nativeEvent.layout.width;
+      if (width > 0 && Math.abs(width - measuredWidth) > 1) setMeasuredWidth(width);
+    }}>
       <View
         style={{
           flexDirection: 'row',
@@ -149,7 +159,13 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
           data={BIBLE_BOOKS}
           keyExtractor={(item) => item.name}
           numColumns={bookColumns}
-          contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
+          contentContainerStyle={{
+            paddingVertical: theme.spacing.lg,
+            paddingHorizontal: bookSidePad,
+            paddingBottom: FLOATING_TAB_SCROLL_PADDING,
+            alignSelf: 'center',
+            width: '100%',
+          }}
           columnWrapperStyle={{ gap: bookGap }}
           renderItem={({ item }) => (
             <BookPill
@@ -169,7 +185,13 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
           data={chapters}
           keyExtractor={(n) => String(n)}
           numColumns={chapterColumns}
-          contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
+          contentContainerStyle={{
+            paddingVertical: theme.spacing.lg,
+            paddingHorizontal: circleSidePad,
+            paddingBottom: FLOATING_TAB_SCROLL_PADDING,
+            alignSelf: 'center',
+            width: '100%',
+          }}
           columnWrapperStyle={{ gap: chapterGap }}
           ListHeaderComponent={
             selectedBook ? (
@@ -251,7 +273,13 @@ export function ReferencePicker({ initialBook, initialChapter }: Props) {
             data={Array.from({ length: verseCount }, (_, i) => i + 1)}
             keyExtractor={(n) => String(n)}
             numColumns={verseColumns}
-            contentContainerStyle={{ padding: theme.spacing.lg, paddingBottom: FLOATING_TAB_SCROLL_PADDING }}
+            contentContainerStyle={{
+              paddingVertical: theme.spacing.lg,
+              paddingHorizontal: circleSidePad,
+              paddingBottom: FLOATING_TAB_SCROLL_PADDING,
+              alignSelf: 'center',
+              width: '100%',
+            }}
             columnWrapperStyle={{ gap: verseGap }}
             ListHeaderComponent={
               <Body style={{ fontFamily: theme.fontFamily.sansSemiBold, marginBottom: theme.spacing.md }}>

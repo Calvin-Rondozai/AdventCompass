@@ -155,8 +155,9 @@ function ThinkingBubble() {
 
 function AssistantBubble({ text }: { text: string }) {
   const theme = useTheme();
+  const wide = text.includes('|') || /<table/i.test(text);
   return (
-    <View style={{ alignSelf: 'flex-start', maxWidth: '85%', flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.xs }}>
+    <View style={{ alignSelf: 'flex-start', maxWidth: wide ? '95%' : '85%', width: wide ? '95%' : undefined, flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.xs }}>
       <View
         style={{
           width: 24,
@@ -176,6 +177,8 @@ function AssistantBubble({ text }: { text: string }) {
           borderBottomLeftRadius: 4,
           padding: theme.spacing.sm + 2,
           flexShrink: 1,
+          flex: 1,
+          alignSelf: 'stretch',
         }}
       >
         <FormattedMessage text={text} textColor={theme.colors.text} />
@@ -391,8 +394,10 @@ export default function AIAssistantScreen() {
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
           ListFooterComponent={sending ? typedStreamingText ? <AssistantBubble text={typedStreamingText} /> : <ThinkingBubble /> : null}
           ListFooterComponentStyle={{ marginTop: theme.spacing.sm }}
-          renderItem={({ item }) => (
-            <View style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%' }}>
+          renderItem={({ item }) => {
+            const wide = item.role === 'assistant' && (item.text.includes('|') || /<table/i.test(item.text));
+            return (
+            <View style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: wide ? '95%' : '85%', width: wide ? '95%' : undefined }}>
               <View
                 style={{
                   flexDirection: 'row',
@@ -422,6 +427,8 @@ export default function AIAssistantScreen() {
                     borderBottomLeftRadius: item.role === 'assistant' ? 4 : theme.radius.md,
                     padding: theme.spacing.sm + 2,
                     flexShrink: 1,
+                    flex: item.role === 'assistant' ? 1 : undefined,
+                    alignSelf: item.role === 'assistant' ? 'stretch' : undefined,
                   }}
                 >
                   {item.role === 'assistant' ? (
@@ -459,7 +466,8 @@ export default function AIAssistantScreen() {
                 )}
               </View>
             </View>
-          )}
+            );
+          }}
         />
 
         <View

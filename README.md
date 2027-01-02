@@ -5,8 +5,8 @@
 ![expo](https://img.shields.io/badge/Expo-SDK%2057-000020?logo=expo)
 ![offline](https://img.shields.io/badge/offline--first-yes-brightgreen)
 
-**Current release: 1.2.0** (Android, package `com.rondozaicalvin.adventcompass`). An iOS
-build is on the roadmap; this release is Android-first.
+**Current release: 1.2.1** (Android, package `com.rondozaicalvin.adventcompass`). An iOS
+build is on the roadmap; this release is Android-first. **Open for contributions.**
 
 - [Google Play](https://play.google.com/store/apps/details?id=com.rondozaicalvin.adventcompass)
 - [README](README.md)
@@ -61,8 +61,9 @@ No account. No server.
 - **S.D.A. Bible Commentary** — volumes 1–6 bundled, verse-linked
 - **Ellen G. White library** — bundled and auto-downloaded titles, searchable,
   highlights, Read Aloud
-- **Hymnal** — English, chiShona, isiNdebele lyrics; auto-downloaded audio and sheet
-  music for hymns that have them; favorites and jump-to-number
+- **Hymnal** — many languages (Christ in Song translations plus the SDA Hymnal);
+  auto-downloaded audio and sheet music for hymns that have them; favorites and
+  jump-to-number
 - **Fundamental Beliefs, topical verses, devotionals, children’s sermons, special
   days, offertory readings**, preset **reading plans**
 - **Notes** and **prayer journal** (on-device only)
@@ -140,6 +141,20 @@ copyright. See [DEV_MODE.md](DEV_MODE.md) for sourcing, licensing, and the file 
 - [LICENSE (Apache 2.0)](LICENSE)
 - [Terms of Use](https://calvin-rondozai.github.io/AdventCompass/terms.html)
 - [Privacy Policy](https://calvin-rondozai.github.io/AdventCompass/privacy.html)
+
+## Contributing
+
+AdventCompass is **open for contributions**. Issues, pull requests, and language or
+content fixes are welcome.
+
+1. Fork the repo and create a branch from `main`.
+2. Follow the existing Expo 57 / React Native patterns in the files you touch.
+3. Run `npm run typecheck` (and `npm run ci:verify` when you change bundled assets).
+4. Open a pull request that explains **why** the change is needed.
+
+Hymnal and other bundled content should stay accurate to the source. Do not commit
+secrets, API keys, or generated APKs. For setup and the content map, see
+[DEV_MODE.md](DEV_MODE.md).
 
 ## License
 

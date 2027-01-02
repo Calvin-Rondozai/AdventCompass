@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ReadingPlan } from './readingPlans';
 import { isPreparationDayNow, isSabbathNow } from '@/utils/greeting';
+import { normalizeVerse, normalizeVerses } from '@/utils/verseText';
 
 export type Verse = { id: number; translation: string; book: string; chapter: number; verse: number; text: string };
 
@@ -52,13 +53,14 @@ async function getVerseByRef(
   translation: string,
   ref: VerseRef
 ): Promise<Verse | null> {
-  return db.getFirstAsync<Verse>(
+  const row = await db.getFirstAsync<Verse>(
     'SELECT * FROM bible WHERE translation = ? AND book = ? AND chapter = ? AND verse = ?',
     translation,
     ref.book,
     ref.chapter,
     ref.verse
   );
+  return row ? normalizeVerse(row) : null;
 }
 
 export async function getThemedDailyVerse(
@@ -93,11 +95,12 @@ export async function getVerseOfDay(
   if (count === 0) return null;
   const seed = date.getUTCFullYear() * 400 + dayOfYear(date);
   const offset = scatter(seed, count);
-  return db.getFirstAsync<Verse>(
+  const row = await db.getFirstAsync<Verse>(
     'SELECT * FROM bible WHERE translation = ? ORDER BY id LIMIT 1 OFFSET ?',
     translation,
     offset
   );
+  return row ? normalizeVerse(row) : null;
 }
 
 // Same daily-pick approach as getVerseOfDay above, but scoped to a reading plan's own
@@ -123,13 +126,14 @@ export async function getVerseFromPlan(
   )) ?? { count: 0 };
   if (count === 0) return null;
   const offset = scatter(seed + 2, count);
-  return db.getFirstAsync<Verse>(
+  const row = await db.getFirstAsync<Verse>(
     'SELECT * FROM bible WHERE translation = ? AND book = ? AND chapter = ? ORDER BY verse LIMIT 1 OFFSET ?',
     translation,
     day.book,
     chapter,
     offset
   );
+  return row ? normalizeVerse(row) : null;
 }
 
 // A small LRU-ish cache so re-visiting a chapter (swiping back and forth, returning to
@@ -149,11 +153,13 @@ export async function getChapterVerses(
   const cached = CHAPTER_CACHE.get(key);
   if (cached) return cached;
 
-  const rows = await db.getAllAsync<Verse>(
-    'SELECT * FROM bible WHERE translation = ? AND book = ? AND chapter = ? ORDER BY verse',
-    translation,
-    book,
-    chapter
+  const rows = normalizeVerses(
+    await db.getAllAsync<Verse>(
+      'SELECT * FROM bible WHERE translation = ? AND book = ? AND chapter = ? ORDER BY verse',
+      translation,
+      book,
+      chapter
+    )
   );
   if (CHAPTER_CACHE.size >= CHAPTER_CACHE_MAX) {
     const oldestKey = CHAPTER_CACHE.keys().next().value;
@@ -203,13 +209,15 @@ export async function getVerseRange(
   verseStart: number,
   verseEnd?: number
 ): Promise<Verse[]> {
-  return db.getAllAsync<Verse>(
-    'SELECT * FROM bible WHERE translation = ? AND book = ? AND chapter = ? AND verse >= ? AND verse <= ? ORDER BY verse',
-    translation,
-    book,
-    chapter,
-    verseStart,
-    verseEnd ?? verseStart
+  return normalizeVerses(
+    await db.getAllAsync<Verse>(
+      'SELECT * FROM bible WHERE translation = ? AND book = ? AND chapter = ? AND verse >= ? AND verse <= ? ORDER BY verse',
+      translation,
+      book,
+      chapter,
+      verseStart,
+      verseEnd ?? verseStart
+    )
   );
 }
 
@@ -223,18 +231,22 @@ export async function searchVerses(
   if (trimmed.length < 2) return [];
   const tokens = trimmed.split(/\s+/).filter((t) => t.length >= 2);
   if (tokens.length <= 1) {
-    return db.getAllAsync<Verse>(
-      'SELECT * FROM bible WHERE translation = ? AND text LIKE ? ORDER BY id LIMIT ?',
-      translation,
-      `%${trimmed}%`,
-      limit
+    return normalizeVerses(
+      await db.getAllAsync<Verse>(
+        'SELECT * FROM bible WHERE translation = ? AND text LIKE ? ORDER BY id LIMIT ?',
+        translation,
+        `%${trimmed}%`,
+        limit
+      )
     );
   }
   const clauses = tokens.map(() => 'text LIKE ?').join(' AND ');
-  return db.getAllAsync<Verse>(
-    `SELECT * FROM bible WHERE translation = ? AND ${clauses} ORDER BY id LIMIT ?`,
-    translation,
-    ...tokens.map((t) => `%${t}%`),
-    limit
+  return normalizeVerses(
+    await db.getAllAsync<Verse>(
+      `SELECT * FROM bible WHERE translation = ? AND ${clauses} ORDER BY id LIMIT ?`,
+      translation,
+      ...tokens.map((t) => `%${t}%`),
+      limit
+    )
   );
 }

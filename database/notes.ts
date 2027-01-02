@@ -75,8 +75,8 @@ export function deriveFromBlocks(blocks: NoteBlock[]): {
   const content = blocks
     .filter((b): b is Extract<NoteBlock, { type: 'text' }> => b.type === 'text')
     .map((b) => b.text)
-    .filter((t) => t.trim().length > 0)
-    .join('\n\n');
+    .join('\n\n')
+    .replace(/\n+$/, '');
   const checklist = blocks
     .filter((b): b is Extract<NoteBlock, { type: 'checklist' }> => b.type === 'checklist')
     .flatMap((b) => b.items);

@@ -4,6 +4,7 @@ import { useLocalSearchParams, useNavigation } from 'expo-router';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { ReferencePicker } from '@/components/bible/ReferencePicker';
+import { AdaptiveContent } from '@/components/ui/AdaptiveContent';
 import { safeDecodeParam } from '@/utils/routeParams';
 
 // Deep-linked from the chapter reading header, the book list, and search's "go to
@@ -21,11 +22,13 @@ export default function ReferencePickerScreen() {
   }, [navigation]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={[]}>
-      <ReferencePicker
-        initialBook={safeDecodeParam(rawBook)}
-        initialChapter={rawChapter ? Number(rawChapter) : undefined}
-      />
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['left', 'right', 'bottom']}>
+      <AdaptiveContent style={{ flex: 1 }}>
+        <ReferencePicker
+          initialBook={safeDecodeParam(rawBook)}
+          initialChapter={rawChapter ? Number(rawChapter) : undefined}
+        />
+      </AdaptiveContent>
     </SafeAreaView>
   );
 }

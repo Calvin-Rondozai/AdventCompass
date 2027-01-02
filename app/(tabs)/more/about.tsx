@@ -1,7 +1,6 @@
 import React from 'react';
 import { Image, Linking, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Constants from 'expo-constants';
 import { ChevronRight, Mail, ShareIcon, User } from '@/components/ui/Icon';
 
 import { useTheme } from '@/theme/ThemeProvider';
@@ -14,7 +13,7 @@ const DEVELOPER = 'Calvin Rondozai';
 
 export default function AboutScreen() {
   const theme = useTheme();
-  const version = Constants.expoConfig?.version ?? '1.0.0';
+  const version = '1.2.1';
 
   const handleShare = () => {
     Share.share({
